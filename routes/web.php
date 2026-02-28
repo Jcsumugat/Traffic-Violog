@@ -8,12 +8,10 @@ use App\Http\Controllers\ETicketController;
 use App\Http\Controllers\OfficerController;
 use App\Http\Controllers\ViolationTypeController;
 use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 // ============================================================================
-// GUEST ROUTES (No authentication required)
+// GUEST ROUTES
 // ============================================================================
 
 Route::get('/', function () {
@@ -21,11 +19,10 @@ Route::get('/', function () {
 });
 
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'loginPage'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
-    
+    Route::get('/login',    [AuthController::class, 'loginPage'])->name('login');
+    Route::post('/login',   [AuthController::class, 'login']);
     Route::get('/register', [AuthController::class, 'registerPage'])->name('register');
-    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/register',[AuthController::class, 'register']);
 });
 
 // ============================================================================
@@ -33,72 +30,97 @@ Route::middleware('guest')->group(function () {
 // ============================================================================
 
 Route::middleware('auth')->group(function () {
-    
+
     // Logout
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // ========================================================================
-    // DASHBOARD ROUTES
+    // DASHBOARD
     // ========================================================================
-    
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard/pnp', [DashboardController::class, 'pnpDashboard'])->name('dashboard.pnp');
-    Route::get('/dashboard/lgu', [DashboardController::class, 'lguDashboard'])->name('dashboard.lgu');
+
+    Route::get('/dashboard',      [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/pnp',  [DashboardController::class, 'pnpDashboardPage'])->name('dashboard.pnp');
+    Route::get('/dashboard/lgu',  [DashboardController::class, 'lguDashboardPage'])->name('dashboard.lgu');
 
     // ========================================================================
-    // VIOLATION ROUTES
+    // VIOLATIONS
     // ========================================================================
-    
+
     Route::resource('violations', ViolationController::class);
+    Route::post('/violations/{violation}/submit',
+        [ViolationController::class, 'submit'])->name('violations.submit');
+    Route::post('/violations/{violation}/generate-eticket',
+        [ETicketController::class, 'generateFromViolation'])->name('etickets.generateFromViolation');
 
     // ========================================================================
-    // PAYMENT ROUTES (LGU Admin only)
+    // PAYMENTS  (LGU Admin only)
     // ========================================================================
-    
+
+    // Static named routes BEFORE resource to avoid conflicts
+    Route::get('/payments/statistics',
+        [PaymentController::class, 'getStatistics'])->name('payments.statistics');
+
     Route::resource('payments', PaymentController::class);
-    Route::post('/payments/{payment}/generate-receipt', [PaymentController::class, 'generateReceipt'])->name('payments.receipt');
-    Route::get('/payments/statistics/data', [PaymentController::class, 'getStatistics'])->name('payments.statistics');
+
+    Route::post('/payments/{payment}/generate-receipt',
+        [PaymentController::class, 'generateReceipt'])->name('payments.receipt');
 
     // ========================================================================
-    // E-TICKET ROUTES (Admin only)
+    // E-TICKETS  (PNP Admin only)
     // ========================================================================
-    
+
+    // Static named routes BEFORE resource to avoid conflicts
+    Route::get('/etickets/statistics',
+        [ETicketController::class, 'getStatistics'])->name('etickets.statistics');
+    Route::post('/etickets/check-overdue',
+        [ETicketController::class, 'checkAndMarkOverdue'])->name('etickets.checkOverdue');
+
     Route::resource('etickets', ETicketController::class)->only(['index', 'show']);
-    Route::post('/etickets/{eticket}/update-status', [ETicketController::class, 'updateStatus'])->name('etickets.updateStatus');
-    Route::post('/etickets/{eticket}/resend', [ETicketController::class, 'resend'])->name('etickets.resend');
-    Route::post('/violations/{violation}/generate-eticket', [ETicketController::class, 'generateFromViolation'])->name('etickets.generateFromViolation');
-    Route::get('/etickets/statistics/data', [ETicketController::class, 'getStatistics'])->name('etickets.statistics');
-    Route::post('/etickets/check-overdue', [ETicketController::class, 'checkAndMarkOverdue'])->name('etickets.checkOverdue');
+
+    Route::post('/etickets/{eticket}/update-status',
+        [ETicketController::class, 'updateStatus'])->name('etickets.updateStatus');
+    Route::post('/etickets/{eticket}/resend',
+        [ETicketController::class, 'resend'])->name('etickets.resend');
 
     // ========================================================================
-    // OFFICER ROUTES (Admin only)
+    // OFFICERS  (PNP Admin only)
     // ========================================================================
-    
+
     Route::resource('officers', OfficerController::class);
-    Route::post('/officers/{officer}/reset-password', [OfficerController::class, 'resetPassword'])->name('officers.resetPassword');
-    Route::post('/officers/{officer}/toggle-active', [OfficerController::class, 'toggleActive'])->name('officers.toggleActive');
-    Route::get('/officers/{officer}/statistics', [OfficerController::class, 'getStatistics'])->name('officers.statistics');
+
+    Route::post('/officers/{officer}/reset-password',
+        [OfficerController::class, 'resetPassword'])->name('officers.resetPassword');
+    Route::post('/officers/{officer}/toggle-active',
+        [OfficerController::class, 'toggleActive'])->name('officers.toggleActive');
+    Route::get('/officers/{officer}/statistics',
+        [OfficerController::class, 'getStatistics'])->name('officers.statistics');
 
     // ========================================================================
-    // VIOLATION TYPE ROUTES (PNP Admin only)
+    // VIOLATION TYPES  (PNP Admin only)
     // ========================================================================
-    
+
+    // Static named routes BEFORE resource to avoid conflicts
+    Route::get('/violation-types/active',
+        [ViolationTypeController::class, 'getActive'])->name('violation-types.getActive');
+    Route::get('/violation-types/statistics',
+        [ViolationTypeController::class, 'getStatistics'])->name('violation-types.statistics');
+
     Route::resource('violation-types', ViolationTypeController::class);
-    Route::post('/violation-types/{violationType}/toggle-active', [ViolationTypeController::class, 'toggleActive'])->name('violation-types.toggleActive');
-    Route::get('/violation-types/active/list', [ViolationTypeController::class, 'getActive'])->name('violation-types.getActive');
-    Route::get('/violation-types/statistics/data', [ViolationTypeController::class, 'getStatistics'])->name('violation-types.statistics');
+
+    Route::post('/violation-types/{violationType}/toggle-active',
+        [ViolationTypeController::class, 'toggleActive'])->name('violation-types.toggleActive');
 
     // ========================================================================
-    // PROFILE ROUTES
+    // PROFILE
     // ========================================================================
-    
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::get('/profile',    [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile',  [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
 // ============================================================================
-// FALLBACK ROUTE
+// FALLBACK
 // ============================================================================
 
 Route::fallback(function () {

@@ -45,7 +45,7 @@ echo [3/3] Opening browser...
 timeout /t 2 /nobreak
 
 REM Try to open in default browser
-start http://localhost:8000/login
+start http://127.0.0.1:8081/login
 
 REM Display completion message
 echo.
@@ -53,7 +53,7 @@ echo ===========================================================================
 echo   ✓ All services started successfully!
 echo ============================================================================
 echo.
-echo   Laravel Server: http://localhost:8000
+echo   Laravel Server: http://127.0.0.1:8081/login
 echo   React Dev Server: Running (Vite)
 echo.
 echo   Login Credentials:

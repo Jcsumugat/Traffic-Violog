@@ -1,236 +1,285 @@
-import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { Head, router } from '@inertiajs/react';
+import { useState } from 'react';
+import {
+    LineChart, Line, PieChart, Pie, Cell,
+    XAxis, YAxis, CartesianGrid, Tooltip,
+    ResponsiveContainer, Legend
+} from 'recharts';
 
-export default function LGUDashboard({ totalCollected, paymentStatus, overdueTickets, dailyPayments }) {
-    const [startDate, setStartDate] = useState(new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0]);
-    const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+const COLORS = ['#2e7ed6', '#0f766e', '#d97706', '#dc2626', '#7c3aed', '#db2777'];
 
-    const COLORS = ['#10b981', '#ef4444', '#f59e0b', '#6b7280'];
+export default function PNPDashboard({
+    totalViolations = 0,
+    violationsByType = [],
+    dailyTrends = [],
+    topOfficers = [],
+    startDate = '',
+    endDate = '',
+}) {
+    const [dateFrom, setDateFrom] = useState(startDate);
+    const [dateTo,   setDateTo]   = useState(endDate);
 
-    const paidCount = paymentStatus.find(p => p.status === 'paid')?.count || 0;
-    const pendingCount = paymentStatus.find(p => p.status === 'delivered')?.count || 0;
-    const totalTickets = paidCount + pendingCount + overdueTickets;
-    const collectionRate = totalTickets > 0 ? ((paidCount / totalTickets) * 100).toFixed(1) : 0;
+    const handleFilter = () => {
+        router.get('/dashboard', { start_date: dateFrom, end_date: dateTo }, { preserveState: true });
+    };
+
+    const stats = [
+        { label: 'Total Violations', value: totalViolations, icon: '📋', color: '#2e7ed6', bg: '#eff6ff' },
+        { label: 'Vehicle Types',    value: violationsByType.length, icon: '🚗', color: '#0f766e', bg: '#f0fdf9' },
+        { label: 'Active Officers',  value: topOfficers.length,      icon: '👮', color: '#d97706', bg: '#fffbeb' },
+        { label: 'Days Tracked',     value: dailyTrends.length,      icon: '📅', color: '#7c3aed', bg: '#f5f3ff' },
+    ];
 
     return (
-        <>
-            <Head title="LGU Dashboard" />
-            
-            <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-slate-100 p-4 sm:p-6 lg:p-8">
-                {/* Header */}
-                <div className="mb-6 sm:mb-8">
-                    <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-2">LGU Dashboard</h1>
-                    <p className="text-gray-600 text-sm sm:text-base">Fine Collection & Revenue Tracking</p>
-                </div>
+        <AuthenticatedLayout title="PNP Dashboard">
+            <Head title="PNP Dashboard" />
 
-                {/* Date Filter */}
-                <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 mb-6 sm:mb-8">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
-                            <input 
-                                type="date" 
-                                value={startDate} 
-                                onChange={(e) => setStartDate(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">End Date</label>
-                            <input 
-                                type="date" 
-                                value={endDate} 
-                                onChange={(e) => setEndDate(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                            />
-                        </div>
-                        <div className="sm:col-span-2 lg:col-span-2 flex items-end">
-                            <button className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200">
-                                Apply Filter
-                            </button>
-                        </div>
+            <div style={s.page}>
+
+                {/* ── Header ── */}
+                <div style={s.pageHeader}>
+                    <div>
+                        <h2 style={s.pageTitle}>Violation Analytics</h2>
+                        <p style={s.pageSub}>Overview of all recorded traffic violations</p>
+                    </div>
+
+                    {/* Date filter */}
+                    <div style={s.filterRow}>
+                        <input
+                            type="date"
+                            value={dateFrom}
+                            onChange={e => setDateFrom(e.target.value)}
+                            style={s.dateInput}
+                        />
+                        <span style={s.filterSep}>to</span>
+                        <input
+                            type="date"
+                            value={dateTo}
+                            onChange={e => setDateTo(e.target.value)}
+                            style={s.dateInput}
+                        />
+                        <button onClick={handleFilter} style={s.filterBtn}>
+                            Filter
+                        </button>
                     </div>
                 </div>
 
-                {/* Key Metrics */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 border-l-4 border-green-500">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-600 text-sm font-medium">Total Collected</p>
-                                <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-2">₱{Number(totalCollected).toLocaleString('en-PH', {minimumFractionDigits: 2})}</p>
+                {/* ── Stat Cards ── */}
+                <div style={s.statsGrid}>
+                    {stats.map((stat, i) => (
+                        <div key={i} style={s.statCard}>
+                            <div style={{ ...s.statIcon, background: stat.bg, color: stat.color }}>
+                                {stat.icon}
                             </div>
-                            <div className="text-4xl text-green-500 opacity-20">💰</div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 border-l-4 border-blue-500">
-                        <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-600 text-sm font-medium">Paid Tickets</p>
-                                <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-2">{paidCount}</p>
+                                <div style={s.statValue}>{stat.value.toLocaleString()}</div>
+                                <div style={s.statLabel}>{stat.label}</div>
                             </div>
-                            <div className="text-4xl text-blue-500 opacity-20">✅</div>
                         </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 border-l-4 border-amber-500">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-600 text-sm font-medium">Pending</p>
-                                <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-2">{pendingCount}</p>
-                            </div>
-                            <div className="text-4xl text-amber-500 opacity-20">⏳</div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 border-l-4 border-red-500">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-600 text-sm font-medium">Overdue</p>
-                                <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-2">{overdueTickets}</p>
-                            </div>
-                            <div className="text-4xl text-red-500 opacity-20">⚠️</div>
-                        </div>
-                    </div>
+                    ))}
                 </div>
 
-                {/* Charts Section */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 mb-6 sm:mb-8">
-                    {/* Daily Payments Chart */}
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6">
-                        <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4">Daily Payments</h2>
-                        <div className="w-full h-80 sm:h-96">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={dailyPayments} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                                    <XAxis 
-                                        dataKey="date" 
-                                        stroke="#6b7280"
-                                        style={{ fontSize: '12px' }}
-                                        tick={{ angle: -45 }}
-                                        height={80}
+                {/* ── Charts Row ── */}
+                <div style={s.chartsRow}>
+                    {/* Daily Trend */}
+                    <div style={{ ...s.card, flex: 2 }}>
+                        <div style={s.cardHeader}>
+                            <h3 style={s.cardTitle}>Daily Violations Trend</h3>
+                            <span style={s.cardBadge}>{dailyTrends.length} days</span>
+                        </div>
+                        {dailyTrends.length > 0 ? (
+                            <ResponsiveContainer width="100%" height={220}>
+                                <LineChart data={dailyTrends} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
+                                    <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                                    <Tooltip
+                                        contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
                                     />
-                                    <YAxis 
-                                        stroke="#6b7280"
-                                        style={{ fontSize: '12px' }}
-                                        tickFormatter={(value) => `₱${value/1000}k`}
-                                    />
-                                    <Tooltip 
-                                        formatter={(value) => `₱${Number(value).toLocaleString('en-PH', {minimumFractionDigits: 2})}`}
-                                        contentStyle={{
-                                            backgroundColor: '#fff',
-                                            border: '1px solid #e5e7eb',
-                                            borderRadius: '8px'
-                                        }}
-                                    />
-                                    <Line 
-                                        type="monotone" 
-                                        dataKey="amount" 
-                                        stroke="#10b981" 
-                                        strokeWidth={2}
-                                        dot={{ fill: '#10b981', r: 4 }}
-                                        activeDot={{ r: 6 }}
+                                    <Line
+                                        type="monotone"
+                                        dataKey="count"
+                                        stroke="#2e7ed6"
+                                        strokeWidth={2.5}
+                                        dot={{ fill: '#2e7ed6', r: 3 }}
+                                        activeDot={{ r: 5 }}
+                                        name="Violations"
                                     />
                                 </LineChart>
                             </ResponsiveContainer>
-                        </div>
+                        ) : (
+                            <EmptyState label="No trend data available" />
+                        )}
                     </div>
 
-                    {/* Payment Status Chart */}
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6">
-                        <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4">Payment Status</h2>
-                        <div className="w-full h-80 sm:h-96">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={paymentStatus}
-                                        cx="50%"
-                                        cy="50%"
-                                        labelLine={false}
-                                        label={({ status, count }) => `${status} (${count})`}
-                                        outerRadius={80}
-                                        fill="#8884d8"
-                                        dataKey="count"
-                                    >
-                                        {paymentStatus.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip 
-                                        formatter={(value) => `${value} tickets`}
-                                        contentStyle={{
-                                            backgroundColor: '#fff',
-                                            border: '1px solid #e5e7eb',
-                                            borderRadius: '8px'
-                                        }}
-                                    />
-                                </PieChart>
-                            </ResponsiveContainer>
+                    {/* Vehicle Types Pie */}
+                    <div style={{ ...s.card, flex: 1 }}>
+                        <div style={s.cardHeader}>
+                            <h3 style={s.cardTitle}>Vehicle Types</h3>
                         </div>
+                        {violationsByType.length > 0 ? (
+                            <>
+                                <ResponsiveContainer width="100%" height={180}>
+                                    <PieChart>
+                                        <Pie
+                                            data={violationsByType}
+                                            dataKey="count"
+                                            nameKey="vehicle_type"
+                                            cx="50%"
+                                            cy="50%"
+                                            outerRadius={70}
+                                            innerRadius={40}
+                                        >
+                                            {violationsByType.map((_, i) => (
+                                                <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip contentStyle={{ borderRadius: '8px', fontSize: '12px' }} />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                                <div style={s.legend}>
+                                    {violationsByType.map((item, i) => (
+                                        <div key={i} style={s.legendItem}>
+                                            <span style={{ ...s.legendDot, background: COLORS[i % COLORS.length] }} />
+                                            <span style={s.legendLabel}>{item.vehicle_type}</span>
+                                            <span style={s.legendCount}>{item.count}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        ) : (
+                            <EmptyState label="No vehicle data available" />
+                        )}
                     </div>
                 </div>
 
-                {/* Collection Rate & Status Table */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-                    {/* Collection Rate Card */}
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6">
-                        <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-6">Collection Rate</h2>
-                        <div className="text-center">
-                            <div className="relative w-40 h-40 mx-auto mb-4">
-                                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                    <circle cx="50" cy="50" r="45" fill="none" stroke="#e5e7eb" strokeWidth="8" />
-                                    <circle 
-                                        cx="50" 
-                                        cy="50" 
-                                        r="45" 
-                                        fill="none" 
-                                        stroke="#10b981" 
-                                        strokeWidth="8"
-                                        strokeDasharray={`${(collectionRate / 100) * 283} 283`}
-                                        strokeLinecap="round"
-                                    />
-                                </svg>
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    <div>
-                                        <p className="text-4xl font-bold text-gray-900">{collectionRate}%</p>
-                                        <p className="text-sm text-gray-600">Collected</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <p className="text-gray-600 text-sm mt-4">
-                                {paidCount} of {totalTickets} tickets paid
-                            </p>
-                        </div>
+                {/* ── Top Officers ── */}
+                <div style={s.card}>
+                    <div style={s.cardHeader}>
+                        <h3 style={s.cardTitle}>Top Officers by Violations Recorded</h3>
                     </div>
-
-                    {/* Payment Status Breakdown */}
-                    <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6">
-                        <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-6">Status Breakdown</h2>
-                        <div className="space-y-4">
-                            {paymentStatus.map((status, idx) => (
-                                <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                    <div className="flex items-center gap-3">
-                                        <div 
-                                            className="w-4 h-4 rounded-full"
-                                            style={{ backgroundColor: COLORS[idx % COLORS.length] }}
-                                        />
-                                        <div>
-                                            <p className="font-semibold text-gray-900 capitalize">{status.status}</p>
-                                            <p className="text-sm text-gray-600">{status.count} tickets</p>
-                                        </div>
+                    {topOfficers.length > 0 ? (
+                        <div style={s.table}>
+                            <div style={s.tableHeader}>
+                                <div style={s.thRank}>#</div>
+                                <div style={s.thName}>Officer Name</div>
+                                <div style={s.thCount}>Violations Recorded</div>
+                            </div>
+                            {topOfficers.map((officer, i) => (
+                                <div key={i} style={{ ...s.tableRow, background: i % 2 === 0 ? '#ffffff' : '#f9fafb' }}>
+                                    <div style={s.tdRank}>
+                                        <span style={{
+                                            ...s.rankBadge,
+                                            background: i === 0 ? '#fef9c3' : i === 1 ? '#f3f4f6' : '#fff7ed',
+                                            color: i === 0 ? '#854d0e' : i === 1 ? '#6b7280' : '#9a3412',
+                                        }}>
+                                            {i + 1}
+                                        </span>
                                     </div>
-                                    <div className="text-right">
-                                        <p className="font-bold text-gray-900">₱{Number(status.total_amount || 0).toLocaleString('en-PH', {minimumFractionDigits: 2})}</p>
-                                        <p className="text-sm text-gray-600">{((status.count / totalTickets) * 100).toFixed(1)}%</p>
+                                    <div style={s.tdName}>{officer.name}</div>
+                                    <div style={s.tdCount}>
+                                        <div style={s.barWrap}>
+                                            <div style={{
+                                                ...s.bar,
+                                                width: `${(officer.violations_count / (topOfficers[0]?.violations_count || 1)) * 100}%`,
+                                            }} />
+                                            <span style={s.barLabel}>{officer.violations_count}</span>
+                                        </div>
                                     </div>
                                 </div>
                             ))}
                         </div>
-                    </div>
+                    ) : (
+                        <EmptyState label="No officer data available" />
+                    )}
                 </div>
+
             </div>
-        </>
+        </AuthenticatedLayout>
     );
 }
+
+function EmptyState({ label }) {
+    return (
+        <div style={s.empty}>
+            <span style={s.emptyIcon}>📭</span>
+            <span style={s.emptyLabel}>{label}</span>
+        </div>
+    );
+}
+
+const s = {
+    page: { display: 'flex', flexDirection: 'column', gap: '20px' },
+    pageHeader: {
+        display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
+        flexWrap: 'wrap', gap: '12px',
+    },
+    pageTitle: { fontSize: '20px', fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' },
+    pageSub:   { fontSize: '13px', color: '#6b7280', marginTop: '2px' },
+    filterRow: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' },
+    filterSep: { fontSize: '12px', color: '#9ca3af' },
+    dateInput: {
+        padding: '7px 10px', border: '1.5px solid #d1d5db', borderRadius: '7px',
+        fontSize: '13px', color: '#374151', fontFamily: 'Inter, sans-serif',
+        background: '#fff',
+    },
+    filterBtn: {
+        padding: '7px 16px', background: '#1d64c8', border: 'none', borderRadius: '7px',
+        color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+        fontFamily: 'Inter, sans-serif',
+    },
+    statsGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' },
+    statCard: {
+        background: '#fff', border: '1px solid #e5e7eb', borderRadius: '12px',
+        padding: '16px', display: 'flex', alignItems: 'center', gap: '14px',
+        boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+    },
+    statIcon: {
+        width: '44px', height: '44px', borderRadius: '10px',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: '20px', flexShrink: 0,
+    },
+    statValue: { fontSize: '22px', fontWeight: 700, color: '#111827', letterSpacing: '-0.5px' },
+    statLabel: { fontSize: '12px', color: '#6b7280', marginTop: '1px' },
+    chartsRow: { display: 'flex', gap: '16px', flexWrap: 'wrap' },
+    card: {
+        background: '#fff', border: '1px solid #e5e7eb', borderRadius: '12px',
+        padding: '20px', boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+    },
+    cardHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' },
+    cardTitle: { fontSize: '14px', fontWeight: 600, color: '#111827' },
+    cardBadge: {
+        fontSize: '11px', fontWeight: 600, color: '#2e7ed6',
+        background: '#eff6ff', padding: '2px 8px', borderRadius: '20px',
+    },
+    legend: { display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' },
+    legendItem: { display: 'flex', alignItems: 'center', gap: '8px' },
+    legendDot: { width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0 },
+    legendLabel: { fontSize: '12px', color: '#374151', flex: 1 },
+    legendCount: { fontSize: '12px', fontWeight: 600, color: '#111827' },
+    table: { border: '1px solid #f3f4f6', borderRadius: '8px', overflow: 'hidden' },
+    tableHeader: {
+        display: 'grid', gridTemplateColumns: '48px 1fr 200px',
+        background: '#f9fafb', borderBottom: '1px solid #f3f4f6',
+        padding: '8px 14px',
+    },
+    tableRow: { display: 'grid', gridTemplateColumns: '48px 1fr 200px', padding: '10px 14px', alignItems: 'center' },
+    thRank:  { fontSize: '11px', fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase' },
+    thName:  { fontSize: '11px', fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase' },
+    thCount: { fontSize: '11px', fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase' },
+    tdRank:  { display: 'flex' },
+    tdName:  { fontSize: '13px', color: '#111827', fontWeight: 500 },
+    tdCount: { display: 'flex', alignItems: 'center' },
+    rankBadge: {
+        width: '22px', height: '22px', borderRadius: '50%',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: '11px', fontWeight: 700,
+    },
+    barWrap: { display: 'flex', alignItems: 'center', gap: '8px', width: '100%' },
+    bar: { height: '6px', borderRadius: '3px', background: '#2e7ed6', transition: 'width 0.3s ease', minWidth: '4px' },
+    barLabel: { fontSize: '12px', fontWeight: 600, color: '#374151', flexShrink: 0 },
+    empty: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '32px 0' },
+    emptyIcon:  { fontSize: '28px' },
+    emptyLabel: { fontSize: '13px', color: '#9ca3af' },
+};

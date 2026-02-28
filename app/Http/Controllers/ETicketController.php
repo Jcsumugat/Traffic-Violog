@@ -12,11 +12,7 @@ class ETicketController extends Controller
 {
     protected $eTicketService;
 
-    public function __construct(ETicketService $eTicketService)
-    {
-        $this->eTicketService = $eTicketService;
-        $this->middleware('auth');
-    }
+
 
     /**
      * Display list of e-tickets

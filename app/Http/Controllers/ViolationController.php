@@ -9,13 +9,6 @@ use Illuminate\Http\Request;
 
 class ViolationController extends Controller
 {
-    protected $eTicketService;
-
-    public function __construct(ETicketService $eTicketService)
-    {
-        $this->eTicketService = $eTicketService;
-        $this->middleware('auth');
-    }
 
     // Show list of violations
     public function index(Request $request)

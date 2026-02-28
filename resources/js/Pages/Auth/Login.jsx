@@ -1,261 +1,518 @@
-import React, { useState } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { useForm, Link, Head } from '@inertiajs/react';
+import { useState, useEffect } from 'react';
 
-export default function Login({ status, canResetPassword }) {
-    const { data, setData, post, processing, errors, reset } = useForm({
+export default function Login({ errors: serverErrors = {} }) {
+    const { data, setData, post, processing, errors } = useForm({
         username: '',
         password: '',
         remember: false,
     });
 
     const [showPassword, setShowPassword] = useState(false);
-    const [loginAttempts, setLoginAttempts] = useState(0);
+    const [mounted, setMounted] = useState(false);
+    const [activeRole, setActiveRole] = useState(null);
 
-    const submit = (e) => {
-        e.preventDefault();
-        setLoginAttempts(loginAttempts + 1);
-        post(route('login'), {
-            onFinish: () => reset('password'),
-        });
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    const roles = [
+        { id: 'officer',   icon: '🚔', label: 'PNP Officer',   hint: 'officer1'  },
+        { id: 'pnp_admin', icon: '👮', label: 'PNP Admin',     hint: 'admin_pnp' },
+        { id: 'lgu_admin', icon: '💼', label: 'LGU Treasurer', hint: 'admin_lgu' },
+    ];
+
+    const handleRoleSelect = (role) => {
+        setActiveRole(role.id);
+        setData('username', role.hint);
     };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        post('/login');
+    };
+
+    const allErrors = { ...serverErrors, ...errors };
 
     return (
         <>
-            <Head title="Log in" />
+            <Head title="Login — Traffic Violog" />
 
-            <div className="min-h-screen bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-700 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-                {/* Background Decoration */}
-                <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                    <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-                    <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-                    <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-pink-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
+            <div style={styles.root}>
+                {/* Left panel */}
+                <div style={styles.leftPanel}>
+                    <div style={styles.leftContent}>
+                        <div style={styles.emblemCircle}>
+                            <span style={styles.emblemIcon}>🚦</span>
+                        </div>
+                        <h1 style={styles.brandTitle}>Traffic Violog</h1>
+                        <p style={styles.brandSub}>Violation Management System</p>
+
+                        <div style={styles.leftDivider} />
+
+                        <div style={styles.infoList}>
+                            {[
+                                { icon: '📋', text: 'Record & manage traffic violations' },
+                                { icon: '📊', text: 'Real-time analytics & dashboards' },
+                                { icon: '🖨️', text: 'Generate reports & payment receipts' },
+                                { icon: '📍', text: 'GPS location & photo evidence capture' },
+                            ].map((item, i) => (
+                                <div key={i} style={styles.infoItem}>
+                                    <span style={styles.infoItemIcon}>{item.icon}</span>
+                                    <span style={styles.infoItemText}>{item.text}</span>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div style={styles.leftFooter}>
+                            <p style={styles.leftFooterText}>
+                                Philippine National Police<br />
+                                University of Antique TLMC
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
-                {/* Login Container */}
-                <div className="w-full max-w-md relative z-10">
-                    {/* Logo & Header */}
-                    <div className="text-center mb-8 sm:mb-10">
-                        <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-full shadow-lg mb-4">
-                            <span className="text-3xl sm:text-4xl">🚗</span>
+                {/* Right panel */}
+                <div style={styles.rightPanel}>
+                    <div style={{
+                        ...styles.formCard,
+                        opacity: mounted ? 1 : 0,
+                        transform: mounted ? 'translateY(0)' : 'translateY(16px)',
+                    }}>
+                        <div style={styles.formHeader}>
+                            <h2 style={styles.formTitle}>Welcome Back</h2>
+                            <p style={styles.formSubtitle}>Sign in to your account to continue</p>
                         </div>
-                        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-2">Traffic Violog</h1>
-                        <p className="text-blue-100 text-sm sm:text-base">Violation Management System</p>
-                    </div>
 
-                    {/* Login Card */}
-                    <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 lg:p-10">
-                        {/* Status Message */}
-                        {status && (
-                            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-                                <p className="text-green-700 text-sm font-medium">{status}</p>
+                        {/* Role Selector */}
+                        <div style={styles.roleSection}>
+                            <p style={styles.roleHeading}>I am a...</p>
+                            <div style={styles.roleGrid}>
+                                {roles.map((role) => (
+                                    <button
+                                        key={role.id}
+                                        type="button"
+                                        onClick={() => handleRoleSelect(role)}
+                                        style={{
+                                            ...styles.roleBtn,
+                                            ...(activeRole === role.id ? styles.roleBtnActive : {}),
+                                        }}
+                                    >
+                                        <span style={styles.roleIcon}>{role.icon}</span>
+                                        <span style={{
+                                            ...styles.roleLabel,
+                                            color: activeRole === role.id ? '#1d64c8' : '#374151',
+                                        }}>{role.label}</span>
+                                    </button>
+                                ))}
                             </div>
-                        )}
-
-                        {/* Error Message */}
-                        {loginAttempts > 2 && (
-                            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-                                <p className="text-red-700 text-sm font-medium">
-                                    ⚠️ Multiple login attempts failed. Please check your credentials.
-                                </p>
-                            </div>
-                        )}
+                        </div>
 
                         {/* Form */}
-                        <form onSubmit={submit} className="space-y-5 sm:space-y-6">
-                            {/* Username Field */}
-                            <div>
-                                <label htmlFor="username" className="block text-sm font-semibold text-gray-900 mb-2">
-                                    Username
-                                </label>
-                                <div className="relative">
-                                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">👤</span>
+                        <form onSubmit={handleSubmit} style={styles.form}>
+                            <div style={styles.fieldGroup}>
+                                <label style={styles.label} htmlFor="username">Username</label>
+                                <div style={styles.inputWrap}>
+                                    <span style={styles.inputIcon}>
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" strokeWidth="2">
+                                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                            <circle cx="12" cy="7" r="4"/>
+                                        </svg>
+                                    </span>
                                     <input
                                         id="username"
                                         type="text"
-                                        name="username"
                                         value={data.username}
+                                        onChange={e => setData('username', e.target.value)}
+                                        placeholder="Enter your username"
                                         autoComplete="username"
-                                        autoFocus
-                                        onChange={(e) => setData('username', e.target.value)}
-                                        placeholder="officer1"
-                                        className={`w-full pl-10 pr-4 py-2.5 sm:py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 placeholder-gray-500 ${
-                                            errors.username ? 'border-red-500 bg-red-50' : 'border-gray-300 hover:border-gray-400'
-                                        }`}
+                                        style={{
+                                            ...styles.input,
+                                            borderColor: allErrors.username ? '#dc2626' : '#d1d5db',
+                                        }}
+                                        required
                                     />
                                 </div>
-                                {errors.username && (
-                                    <p className="mt-2 text-red-600 text-sm font-medium flex items-center gap-1">
-                                        <span>✕</span> {errors.username}
-                                    </p>
-                                )}
+                                {allErrors.username && <p style={styles.errorMsg}>{allErrors.username}</p>}
                             </div>
 
-                            {/* Password Field */}
-                            <div>
-                                <label htmlFor="password" className="block text-sm font-semibold text-gray-900 mb-2">
-                                    Password
-                                </label>
-                                <div className="relative">
-                                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">🔒</span>
+                            <div style={styles.fieldGroup}>
+                                <label style={styles.label} htmlFor="password">Password</label>
+                                <div style={styles.inputWrap}>
+                                    <span style={styles.inputIcon}>
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" strokeWidth="2">
+                                            <rect x="3" y="11" width="18" height="11" rx="2"/>
+                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                        </svg>
+                                    </span>
                                     <input
                                         id="password"
                                         type={showPassword ? 'text' : 'password'}
-                                        name="password"
                                         value={data.password}
+                                        onChange={e => setData('password', e.target.value)}
+                                        placeholder="Enter your password"
                                         autoComplete="current-password"
-                                        onChange={(e) => setData('password', e.target.value)}
-                                        placeholder="••••••••"
-                                        className={`w-full pl-10 pr-12 py-2.5 sm:py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-gray-900 placeholder-gray-500 ${
-                                            errors.password ? 'border-red-500 bg-red-50' : 'border-gray-300 hover:border-gray-400'
-                                        }`}
+                                        style={{
+                                            ...styles.input,
+                                            borderColor: allErrors.password ? '#dc2626' : '#d1d5db',
+                                            paddingRight: '44px',
+                                        }}
+                                        required
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                                        style={styles.eyeBtn}
+                                        tabIndex={-1}
                                     >
-                                        {showPassword ? '👁️' : '👁️‍🗨️'}
+                                        {showPassword ? (
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                                stroke="currentColor" strokeWidth="2">
+                                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                                <line x1="1" y1="1" x2="23" y2="23"/>
+                                            </svg>
+                                        ) : (
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                                stroke="currentColor" strokeWidth="2">
+                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                <circle cx="12" cy="12" r="3"/>
+                                            </svg>
+                                        )}
                                     </button>
                                 </div>
-                                {errors.password && (
-                                    <p className="mt-2 text-red-600 text-sm font-medium flex items-center gap-1">
-                                        <span>✕</span> {errors.password}
-                                    </p>
-                                )}
+                                {allErrors.password && <p style={styles.errorMsg}>{allErrors.password}</p>}
                             </div>
 
-                            {/* Remember Me */}
-                            <div className="flex items-center">
-                                <input
-                                    id="remember"
-                                    type="checkbox"
-                                    name="remember"
-                                    checked={data.remember}
-                                    onChange={(e) => setData('remember', e.target.checked)}
-                                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                />
-                                <label htmlFor="remember" className="ml-2 text-sm text-gray-600 cursor-pointer hover:text-gray-800 transition-colors">
-                                    Remember me
+                            <div style={styles.rememberRow}>
+                                <label style={styles.checkLabel}>
+                                    <input
+                                        type="checkbox"
+                                        checked={data.remember}
+                                        onChange={e => setData('remember', e.target.checked)}
+                                        style={styles.checkbox}
+                                    />
+                                    <span style={styles.checkText}>Remember me</span>
                                 </label>
                             </div>
 
-                            {/* Submit Button */}
+                            {allErrors.general && (
+                                <div style={styles.alertError}>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                        stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <line x1="12" y1="8" x2="12" y2="12"/>
+                                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                                    </svg>
+                                    {allErrors.general}
+                                </div>
+                            )}
+
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-semibold py-2.5 sm:py-3 px-4 rounded-lg transition-all duration-200 transform hover:scale-105 disabled:hover:scale-100 disabled:cursor-not-allowed shadow-lg hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-300 flex items-center justify-center gap-2"
+                                style={{
+                                    ...styles.submitBtn,
+                                    opacity: processing ? 0.75 : 1,
+                                    cursor: processing ? 'not-allowed' : 'pointer',
+                                }}
                             >
                                 {processing ? (
-                                    <>
-                                        <span className="animate-spin">⏳</span>
-                                        Logging in...
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>🔓</span>
-                                        Sign In
-                                    </>
-                                )}
+                                    <span style={styles.spinnerWrap}>
+                                        <span style={styles.spinner} />
+                                        Signing in...
+                                    </span>
+                                ) : 'Sign In'}
                             </button>
                         </form>
 
-                        {/* Divider */}
-                        <div className="relative my-6 sm:my-8">
-                            <div className="absolute inset-0 flex items-center">
-                                <div className="w-full border-t border-gray-300"></div>
-                            </div>
-                            <div className="relative flex justify-center text-sm">
-                                <span className="px-3 bg-white text-gray-600 font-medium">Demo Accounts</span>
-                            </div>
-                        </div>
-
-                        {/* Demo Credentials */}
-                        <div className="space-y-3">
-                            {/* Officer Account */}
-                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4 cursor-pointer hover:bg-blue-100 transition-colors"
-                                onClick={() => {
-                                    setData({ ...data, username: 'officer1', password: 'password' });
-                                    setShowPassword(false);
-                                }}>
-                                <p className="text-xs font-semibold text-blue-900 mb-1">Officer Demo</p>
-                                <p className="text-xs text-blue-700">
-                                    <span className="font-mono">officer1</span> / <span className="font-mono">password</span>
-                                </p>
-                            </div>
-
-                            {/* PNP Admin Account */}
-                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 sm:p-4 cursor-pointer hover:bg-amber-100 transition-colors"
-                                onClick={() => {
-                                    setData({ ...data, username: 'admin_pnp', password: 'password' });
-                                    setShowPassword(false);
-                                }}>
-                                <p className="text-xs font-semibold text-amber-900 mb-1">PNP Admin Demo</p>
-                                <p className="text-xs text-amber-700">
-                                    <span className="font-mono">admin_pnp</span> / <span className="font-mono">password</span>
-                                </p>
-                            </div>
-
-                            {/* LGU Admin Account */}
-                            <div className="bg-green-50 border border-green-200 rounded-lg p-3 sm:p-4 cursor-pointer hover:bg-green-100 transition-colors"
-                                onClick={() => {
-                                    setData({ ...data, username: 'admin_lgu', password: 'password' });
-                                    setShowPassword(false);
-                                }}>
-                                <p className="text-xs font-semibold text-green-900 mb-1">LGU Admin Demo</p>
-                                <p className="text-xs text-green-700">
-                                    <span className="font-mono">admin_lgu</span> / <span className="font-mono">password</span>
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Footer Info */}
-                        <div className="mt-6 sm:mt-8 pt-6 sm:pt-8 border-t border-gray-200">
-                            <p className="text-center text-xs sm:text-sm text-gray-600 mb-3">
-                                Development Version - Click any demo account above to auto-fill
+                        <div style={styles.formFooter}>
+                            <p style={styles.formFooterText}>
+                                No account?{' '}
+                                <Link href="/register" style={styles.formFooterLink}>Register here</Link>
                             </p>
-                            <div className="grid grid-cols-2 gap-2 text-xs text-gray-500">
-                                <div className="text-center p-2 bg-gray-50 rounded">
-                                    <p className="font-semibold">Database</p>
-                                    <p>traffic_violog</p>
-                                </div>
-                                <div className="text-center p-2 bg-gray-50 rounded">
-                                    <p className="font-semibold">Server</p>
-                                    <p>localhost:8000</p>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
-                    {/* Copyright */}
-                    <p className="text-center text-blue-100 text-xs sm:text-sm mt-6">
-                        © 2025 Traffic Violog System - UA TLMC Capstone Project
+                    <p className="mobile-footer" style={styles.mobileFooter}>
+                        Traffic Violog · PNP & LGU Authorized Personnel Only
                     </p>
                 </div>
-
-                {/* Mobile Optimization Styles */}
-                <style>{`
-                    @keyframes blob {
-                        0%, 100% { transform: translate(0, 0) scale(1); }
-                        33% { transform: translate(30px, -50px) scale(1.1); }
-                        66% { transform: translate(-20px, 20px) scale(0.9); }
-                    }
-                    .animate-blob {
-                        animation: blob 7s infinite;
-                    }
-                    .animation-delay-2000 {
-                        animation-delay: 2s;
-                    }
-                    .animation-delay-4000 {
-                        animation-delay: 4s;
-                    }
-                    @media (max-width: 640px) {
-                        .animate-blob {
-                            width: 150px !important;
-                            height: 150px !important;
-                        }
-                    }
-                `}</style>
             </div>
+
+            <style>{`
+                @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+                *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: 'Inter', sans-serif; background: #f3f4f6; }
+                input:-webkit-autofill,
+                input:-webkit-autofill:hover,
+                input:-webkit-autofill:focus {
+                    -webkit-box-shadow: 0 0 0px 1000px #fff inset !important;
+                    -webkit-text-fill-color: #111827 !important;
+                }
+                input:focus {
+                    outline: none !important;
+                    border-color: #2e7ed6 !important;
+                    box-shadow: 0 0 0 3px rgba(46,126,214,0.12) !important;
+                }
+                @keyframes spin { to { transform: rotate(360deg); } }
+                @media (max-width: 768px) {
+                    .left-panel { display: none !important; }
+                    .mobile-footer { display: block !important; }
+                }
+            `}</style>
         </>
     );
 }
+
+const styles = {
+    root: {
+        minHeight: '100vh',
+        display: 'flex',
+        fontFamily: "'Inter', sans-serif",
+    },
+    leftPanel: {
+        width: '400px',
+        minHeight: '100vh',
+        background: 'linear-gradient(160deg, #0a2d6e 0%, #1554a0 55%, #2e7ed6 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '48px 36px',
+        flexShrink: 0,
+    },
+    leftContent: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        textAlign: 'center',
+        width: '100%',
+        height: '100%',
+    },
+    emblemCircle: {
+        width: '84px',
+        height: '84px',
+        borderRadius: '50%',
+        background: 'rgba(255,255,255,0.14)',
+        border: '3px solid rgba(255,255,255,0.3)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: '18px',
+    },
+    emblemIcon: { fontSize: '36px', lineHeight: 1 },
+    brandTitle: {
+        fontSize: '26px',
+        fontWeight: 700,
+        color: '#ffffff',
+        letterSpacing: '-0.3px',
+        marginBottom: '6px',
+    },
+    brandSub: {
+        fontSize: '12px',
+        color: 'rgba(255,255,255,0.6)',
+        fontWeight: 400,
+        letterSpacing: '0.06em',
+        textTransform: 'uppercase',
+    },
+    leftDivider: {
+        width: '40px',
+        height: '2px',
+        background: 'rgba(255,255,255,0.25)',
+        borderRadius: '2px',
+        margin: '26px auto',
+    },
+    infoList: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        width: '100%',
+        textAlign: 'left',
+    },
+    infoItem: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        padding: '10px 14px',
+        background: 'rgba(255,255,255,0.07)',
+        borderRadius: '8px',
+        border: '1px solid rgba(255,255,255,0.1)',
+    },
+    infoItemIcon: { fontSize: '15px', flexShrink: 0 },
+    infoItemText: {
+        fontSize: '12.5px',
+        color: 'rgba(255,255,255,0.78)',
+        lineHeight: 1.4,
+    },
+    leftFooter: { marginTop: '40px' },
+    leftFooterText: {
+        fontSize: '11px',
+        color: 'rgba(255,255,255,0.35)',
+        lineHeight: 1.9,
+        letterSpacing: '0.03em',
+    },
+    rightPanel: {
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '48px 24px',
+        background: '#f3f4f6',
+    },
+    formCard: {
+        width: '100%',
+        maxWidth: '420px',
+        background: '#ffffff',
+        border: '1px solid #e5e7eb',
+        borderRadius: '14px',
+        padding: '36px 32px',
+        boxShadow: '0 2px 16px rgba(0,0,0,0.07)',
+        transition: 'opacity 0.4s ease, transform 0.4s ease',
+    },
+    formHeader: { marginBottom: '24px' },
+    formTitle: {
+        fontSize: '20px',
+        fontWeight: 700,
+        color: '#111827',
+        marginBottom: '4px',
+        letterSpacing: '-0.2px',
+    },
+    formSubtitle: { fontSize: '13px', color: '#6b7280' },
+    roleSection: { marginBottom: '22px' },
+    roleHeading: {
+        fontSize: '11.5px',
+        fontWeight: 600,
+        color: '#6b7280',
+        textTransform: 'uppercase',
+        letterSpacing: '0.07em',
+        marginBottom: '9px',
+    },
+    roleGrid: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gap: '7px',
+    },
+    roleBtn: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '5px',
+        padding: '10px 6px',
+        background: '#f9fafb',
+        border: '1.5px solid #e5e7eb',
+        borderRadius: '9px',
+        cursor: 'pointer',
+        transition: 'all 0.15s ease',
+        fontFamily: "'Inter', sans-serif",
+    },
+    roleBtnActive: {
+        background: '#eff6ff',
+        borderColor: '#2e7ed6',
+        boxShadow: '0 0 0 2px rgba(46,126,214,0.12)',
+    },
+    roleIcon: { fontSize: '18px', lineHeight: 1 },
+    roleLabel: {
+        fontSize: '10px',
+        fontWeight: 600,
+        textAlign: 'center',
+        lineHeight: 1.2,
+    },
+    form: { display: 'flex', flexDirection: 'column', gap: '15px' },
+    fieldGroup: { display: 'flex', flexDirection: 'column', gap: '5px' },
+    label: { fontSize: '13px', fontWeight: 500, color: '#374151' },
+    inputWrap: { position: 'relative' },
+    inputIcon: {
+        position: 'absolute',
+        left: '11px',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        color: '#9ca3af',
+        display: 'flex',
+        pointerEvents: 'none',
+    },
+    input: {
+        width: '100%',
+        padding: '10px 12px 10px 36px',
+        background: '#fff',
+        border: '1.5px solid',
+        borderRadius: '8px',
+        color: '#111827',
+        fontSize: '14px',
+        fontFamily: "'Inter', sans-serif",
+        transition: 'all 0.15s ease',
+        display: 'block',
+    },
+    eyeBtn: {
+        position: 'absolute',
+        right: '11px',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        background: 'none',
+        border: 'none',
+        color: '#9ca3af',
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        padding: '4px',
+    },
+    errorMsg: { fontSize: '12px', color: '#dc2626', marginTop: '2px' },
+    rememberRow: { display: 'flex', alignItems: 'center' },
+    checkLabel: { display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer' },
+    checkbox: { width: '14px', height: '14px', accentColor: '#1d64c8', cursor: 'pointer' },
+    checkText: { fontSize: '13px', color: '#6b7280' },
+    alertError: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '10px 12px',
+        background: '#fef2f2',
+        border: '1px solid #fecaca',
+        borderRadius: '8px',
+        color: '#b91c1c',
+        fontSize: '13px',
+    },
+    submitBtn: {
+        width: '100%',
+        padding: '11px 24px',
+        background: '#1d64c8',
+        border: 'none',
+        borderRadius: '8px',
+        color: '#ffffff',
+        fontSize: '14px',
+        fontWeight: 600,
+        fontFamily: "'Inter', sans-serif",
+        cursor: 'pointer',
+        transition: 'background 0.15s ease',
+        marginTop: '4px',
+        letterSpacing: '0.01em',
+    },
+    spinnerWrap: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '8px',
+    },
+    spinner: {
+        display: 'inline-block',
+        width: '13px',
+        height: '13px',
+        border: '2px solid rgba(255,255,255,0.3)',
+        borderTopColor: '#fff',
+        borderRadius: '50%',
+        animation: 'spin 0.7s linear infinite',
+    },
+    formFooter: { marginTop: '18px', textAlign: 'center' },
+    formFooterText: { fontSize: '13px', color: '#6b7280' },
+    formFooterLink: { color: '#1d64c8', textDecoration: 'none', fontWeight: 600 },
+    mobileFooter: {
+        display: 'none',
+        marginTop: '20px',
+        fontSize: '11px',
+        color: '#9ca3af',
+        textAlign: 'center',
+        letterSpacing: '0.04em',
+    },
+};

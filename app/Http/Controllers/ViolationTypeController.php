@@ -7,18 +7,6 @@ use Illuminate\Http\Request;
 
 class ViolationTypeController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-        $this->middleware(function ($request, $next) {
-            // Only PNP Admin can manage violation types
-            if (auth()->user()->role !== 'pnp_admin') {
-                abort(403, 'Only PNP Admins can manage violation types');
-            }
-            return $next($request);
-        });
-    }
-
     /**
      * Display list of violation types
      */

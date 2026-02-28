@@ -8,18 +8,6 @@ use Illuminate\Support\Facades\Hash;
 
 class OfficerController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-        $this->middleware(function ($request, $next) {
-            // Only admins can manage officers
-            if (!in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
-                abort(403, 'Only admins can manage officers');
-            }
-            return $next($request);
-        });
-    }
-
     /**
      * Display list of officers
      */

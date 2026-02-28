@@ -9,16 +9,10 @@ use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-    }
-
     public function index()
     {
         $officer = auth()->user();
 
-        // Check role and return appropriate dashboard
         if ($officer->role === 'pnp_admin') {
             return $this->pnpDashboard();
         } elseif ($officer->role === 'lgu_admin') {
@@ -32,17 +26,17 @@ class DashboardController extends Controller
     private function pnpDashboard()
     {
         $startDate = request('start_date', now()->subMonth());
-        $endDate = request('end_date', now());
+        $endDate   = request('end_date', now());
 
         $totalViolations = Violation::whereBetween('violation_date', [$startDate, $endDate])->count();
-        
+
         $violationsByType = Violation::whereBetween('violation_date', [$startDate, $endDate])
             ->selectRaw('vehicle_type, COUNT(*) as count')
             ->groupBy('vehicle_type')
             ->get()
             ->map(fn($item) => [
                 'vehicle_type' => ucfirst($item->vehicle_type),
-                'count' => $item->count
+                'count'        => $item->count,
             ]);
 
         $dailyTrends = Violation::whereBetween('violation_date', [$startDate, $endDate])
@@ -51,26 +45,26 @@ class DashboardController extends Controller
             ->orderBy('date')
             ->get()
             ->map(fn($item) => [
-                'date' => $item->date,
-                'count' => $item->count
+                'date'  => $item->date,
+                'count' => $item->count,
             ]);
 
-        $topOfficers = \App\Models\Officer::withCount(['violations' => function($q) use ($startDate, $endDate) {
+        $topOfficers = \App\Models\Officer::withCount(['violations' => function ($q) use ($startDate, $endDate) {
             $q->whereBetween('violation_date', [$startDate, $endDate]);
         }])
-        ->orderByDesc('violations_count')
-        ->take(5)
-        ->get()
-        ->map(fn($officer) => [
-            'name' => "{$officer->first_name} {$officer->last_name}",
-            'violations_count' => $officer->violations_count
-        ]);
+            ->orderByDesc('violations_count')
+            ->take(5)
+            ->get()
+            ->map(fn($officer) => [
+                'name'             => "{$officer->first_name} {$officer->last_name}",
+                'violations_count' => $officer->violations_count,
+            ]);
 
         return inertia('Dashboard/PNPDashboard', [
             'totalViolations' => $totalViolations,
             'violationsByType' => $violationsByType,
-            'dailyTrends' => $dailyTrends,
-            'topOfficers' => $topOfficers
+            'dailyTrends'     => $dailyTrends,
+            'topOfficers'     => $topOfficers,
         ]);
     }
 
@@ -78,7 +72,7 @@ class DashboardController extends Controller
     private function lguDashboard()
     {
         $startDate = request('start_date', now()->subMonth());
-        $endDate = request('end_date', now());
+        $endDate   = request('end_date', now());
 
         $totalCollected = Payment::whereBetween('payment_date', [$startDate, $endDate])
             ->sum('amount_paid');
@@ -88,9 +82,9 @@ class DashboardController extends Controller
             ->groupBy('status')
             ->get()
             ->map(fn($item) => [
-                'status' => $item->status,
-                'count' => $item->count,
-                'total_amount' => $item->total_amount
+                'status'       => $item->status,
+                'count'        => $item->count,
+                'total_amount' => $item->total_amount,
             ]);
 
         $overdueTickets = ETicket::where('status', '!=', 'paid')
@@ -103,26 +97,37 @@ class DashboardController extends Controller
             ->orderBy('date')
             ->get()
             ->map(fn($item) => [
-                'date' => $item->date,
-                'amount' => $item->amount
+                'date'   => $item->date,
+                'amount' => $item->amount,
             ]);
 
         return inertia('Dashboard/LGUDashboard', [
             'totalCollected' => $totalCollected,
-            'paymentStatus' => $paymentStatus,
+            'paymentStatus'  => $paymentStatus,
             'overdueTickets' => $overdueTickets,
-            'dailyPayments' => $dailyPayments
+            'dailyPayments'  => $dailyPayments,
         ]);
     }
 
     // Officer Dashboard
     private function officerDashboard()
     {
-        $officer = auth()->user();
+        $officer      = auth()->user();
         $myViolations = $officer->violations()->count();
 
-        return inertia('Dashboard/OfficerDashboard', [
-            'myViolations' => $myViolations
+        return inertia('Dashboard/AdminDashboard', [  // matches AdminDashboard.jsx
+            'myViolations' => $myViolations,
         ]);
+    }
+
+    // Public routes (called directly from web.php if needed)
+    public function pnpDashboardPage()
+    {
+        return $this->pnpDashboard();
+    }
+
+    public function lguDashboardPage()
+    {
+        return $this->lguDashboard();
     }
 }
