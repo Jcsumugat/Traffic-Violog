@@ -1,0 +1,157 @@
+Good eve sir
+Traffic Violation Recording System
+The system has three main users:
+PNP Traffic Officer
+PNP Administrator
+LGU Treasurer
+
+1. PNP Traffic Officer (Mobile/Tablet User)
+   1.1 Login / Account Registration
+   The officer logs in using a mobile phone or tablet.
+   When the officer logs in, the system automatically records:
+   Date
+   Time (timestamp)
+   Name of the officer (recorded by)
+   If the officer has no account, he/she can create one by entering:
+   Name
+   Sex
+   Address
+   Email
+   Birthday
+   Username
+   Password
+   After registration, the officer can log in to the system.
+   1.2 Recording a Violation
+   Using the mobile/tablet, the officer can search the database first to check if the violator already exists.
+   If the violator exists → select record.
+   If not → add a new record.
+   The officer inputs:
+   Ticket number
+   Name of violator
+   Phone number / Email (for SMS or email notice)
+   Sex
+   Address
+   Birthdate
+   Age
+   Vehicle type
+   License number
+   Plate number
+   Type of violation
+   The officer can also capture a photo using the device camera as evidence.
+   1.3 View Records
+   In the record table, each column shows:
+   Ticket number
+   Name
+   SMS/Email
+   Vehicle type
+   Type of violation
+   Attempt (up to 3 offenses)
+   Penalties
+   When a column is clicked, full details appear:
+   Ticket number
+   Name
+   SMS/Email
+   Sex
+   Address
+   Birthdate
+   License number
+   Plate number
+   Age
+   Vehicle type
+   Violation type
+   Captured image (evidence)
+   Penalty
+   Attempt count
+   Recorded by officer
+   Date and timestamp
+   1.4 Submit Records
+   After recording, the officer submits the violation report to the PNP Admin.
+2. PNP Administrator (Station Computer User)
+   2.1 Login / Registration
+   Admin logs in to the system.
+   If no account, they create one using:
+   Name
+   Sex
+   Address
+   Email
+   Birthday
+   Username
+   Password
+   2.2 Dashboard
+   The PNP Admin dashboard displays:
+   Total violation records per:
+   Day
+   Week
+   Month
+   Year
+   A vehicle dropdown filter shows total violations by vehicle type:
+   Car
+   Motorcycle
+   Van
+   Others
+   Displayed using a pie chart.
+   2.3 Manage Records
+   Admin can manage all submitted records showing:
+   Ticket number
+   Name
+   License number
+   Plate number
+   Vehicle type
+   Violation
+   Penalty
+   Recording officer
+   Date and timestamp
+   2.4 View Detailed Records
+   Clicking a record shows full violator information:
+   Personal details
+   Violation details
+   Evidence photo
+   Attempts
+   Penalty
+   Officer who recorded
+   Timestamp
+   2.5 Printable Report
+   Admin can print a complete violation report containing:
+   All violator information
+   Evidence image
+   Ticket details
+   Officer details
+   Date and time
+   After validation, PNP Admin submits records to the LGU for ordinance processing and penalty payment.
+3. LGU Treasurer (Municipal Office User)
+   3.1 Login / Registration
+   Treasurer logs in or creates an account by entering:
+   Name
+   Sex
+   Address
+   Email
+   Birthday
+   Username
+   Password
+   3.2 View Records
+   The LGU receives all records from the PNP Admin and can view:
+   List of violators
+   Status of payment
+   Unpaid and paid penalties
+   3.3 LGU Dashboard
+   The dashboard shows:
+   Number of violators who paid:
+   Daily
+   Weekly
+   Monthly
+   Yearly
+   3.4 Revenue Monitoring
+   The system computes total collected revenue:
+   Daily income
+   Weekly income
+   Monthly income
+   Yearly income
+   3.5 Printable Payment Reports
+   LGU can print payment reports and receipts.
+   The printed document contains:
+   Ticket number
+   Violator information
+   Violation type
+   Penalty paid
+   Payment confirmation
+   The receipt will be shown to the PNP so the violator can retrieve the impounded vehicle.
