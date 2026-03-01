@@ -7,161 +7,131 @@ use Illuminate\Http\Request;
 
 class ViolationTypeController extends Controller
 {
-    /**
-     * Display list of violation types
-     */
     public function index(Request $request)
     {
-        $violationTypes = ViolationType::when($request->search, function($q) use ($request) {
-            $q->where('name', 'LIKE', "%{$request->search}%")
-              ->orWhere('code', 'LIKE', "%{$request->search}%");
-        })
-        ->when($request->status, function($q) use ($request) {
-            if ($request->status === 'active') {
-                $q->where('is_active', true);
-            } elseif ($request->status === 'inactive') {
-                $q->where('is_active', false);
-            }
-        })
-        ->orderBy('code')
-        ->paginate(20);
+        $query = ViolationType::query();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'LIKE', "%{$search}%")
+                  ->orWhere('code', 'LIKE', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->where('is_active', $request->status === 'active');
+        }
+
+        $violationTypes = $query->orderBy('code')->paginate(20)->withQueryString();
 
         return inertia('ViolationTypes/Index', [
             'violationTypes' => $violationTypes,
-            'filters' => [
-                'search' => $request->search,
-                'status' => $request->status,
-            ]
+            'filters'        => $request->only(['search', 'status']),
         ]);
     }
 
-    /**
-     * Show form to create violation type
-     */
     public function create()
     {
         return inertia('ViolationTypes/Create');
     }
 
-    /**
-     * Store new violation type
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'code' => 'required|string|unique:violation_types|max:10',
-            'name' => 'required|string|unique:violation_types|max:100',
-            'description' => 'nullable|string|max:500',
-            'base_fine' => 'required|numeric|min:0',
+            'code'                      => 'required|string|max:10|unique:violation_types,code',
+            'name'                      => 'required|string|max:100|unique:violation_types,name',
+            'description'               => 'nullable|string|max:500',
+            'base_fine'                 => 'required|numeric|min:0',
             'repeat_offense_multiplier' => 'nullable|numeric|min:1|max:3',
         ]);
 
         ViolationType::create([
-            'code' => strtoupper($validated['code']),
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'base_fine' => $validated['base_fine'],
+            'code'                      => strtoupper($validated['code']),
+            'name'                      => $validated['name'],
+            'description'               => $validated['description'] ?? null,
+            'base_fine'                 => $validated['base_fine'],
             'repeat_offense_multiplier' => $validated['repeat_offense_multiplier'] ?? 1.0,
-            'is_active' => true,
+            'is_active'                 => true,
         ]);
 
-        return redirect('/violation-types')->with('success', 'Violation type created successfully');
+        return redirect()->route('violation-types.index')
+            ->with('success', 'Violation type created successfully');
     }
 
-    /**
-     * Show violation type details
-     */
-    public function show(ViolationType $violationType)
+    public function show(ViolationType $violation_type)
     {
         return inertia('ViolationTypes/Show', [
-            'violationType' => $violationType,
-            'violation_count' => $violationType->violations()->count(),
+            'violationType'   => $violation_type,
+            'violation_count' => $violation_type->violations()->count(),
         ]);
     }
 
-    /**
-     * Show form to edit violation type
-     */
-    public function edit(ViolationType $violationType)
+    public function edit(ViolationType $violation_type)
     {
         return inertia('ViolationTypes/Edit', [
-            'violationType' => $violationType
+            'violationType' => $violation_type,
         ]);
     }
 
-    /**
-     * Update violation type
-     */
-    public function update(Request $request, ViolationType $violationType)
+    public function update(Request $request, ViolationType $violation_type)
     {
         $validated = $request->validate([
-            'code' => 'required|string|unique:violation_types,code,' . $violationType->id . '|max:10',
-            'name' => 'required|string|unique:violation_types,name,' . $violationType->id . '|max:100',
-            'description' => 'nullable|string|max:500',
-            'base_fine' => 'required|numeric|min:0',
+            'code'                      => 'required|string|max:10|unique:violation_types,code,' . $violation_type->id,
+            'name'                      => 'required|string|max:100|unique:violation_types,name,' . $violation_type->id,
+            'description'               => 'nullable|string|max:500',
+            'base_fine'                 => 'required|numeric|min:0',
             'repeat_offense_multiplier' => 'nullable|numeric|min:1|max:3',
-            'is_active' => 'required|boolean',
+            'is_active'                 => 'required|boolean',
         ]);
 
-        $violationType->update([
-            'code' => strtoupper($validated['code']),
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'base_fine' => $validated['base_fine'],
+        $violation_type->update([
+            'code'                      => strtoupper($validated['code']),
+            'name'                      => $validated['name'],
+            'description'               => $validated['description'] ?? null,
+            'base_fine'                 => $validated['base_fine'],
             'repeat_offense_multiplier' => $validated['repeat_offense_multiplier'] ?? 1.0,
-            'is_active' => $validated['is_active'],
+            'is_active'                 => $validated['is_active'],
         ]);
 
-        return redirect('/violation-types')->with('success', 'Violation type updated successfully');
+        return redirect()->route('violation-types.index')
+            ->with('success', 'Violation type updated successfully');
     }
 
-    /**
-     * Delete violation type
-     */
-    public function destroy(ViolationType $violationType)
+    public function destroy(ViolationType $violation_type)
     {
-        // Check if this type has violations
-        if ($violationType->violations()->count() > 0) {
-            return back()->withErrors(['error' => 'Cannot delete violation type with existing violations']);
+        if ($violation_type->violations()->count() > 0) {
+            return back()->withErrors(['error' => 'Cannot delete a violation type that has existing violations. Deactivate it instead.']);
         }
 
-        $violationType->delete();
+        $violation_type->delete();
 
-        return redirect('/violation-types')->with('success', 'Violation type deleted successfully');
+        return redirect()->route('violation-types.index')
+            ->with('success', 'Violation type deleted successfully');
     }
 
-    /**
-     * Toggle active status
-     */
-    public function toggleActive(ViolationType $violationType)
+    public function toggleActive(ViolationType $violation_type)
     {
-        $violationType->update(['is_active' => !$violationType->is_active]);
+        $violation_type->update(['is_active' => !$violation_type->is_active]);
 
-        $status = $violationType->is_active ? 'activated' : 'deactivated';
+        $status = $violation_type->is_active ? 'activated' : 'deactivated';
 
         return back()->with('success', "Violation type {$status} successfully");
     }
 
-    /**
-     * Get all active violation types (for officer form)
-     */
     public function getActive()
     {
-        return response()->json(
-            ViolationType::where('is_active', true)
-                ->orderBy('code')
-                ->get()
-        );
+        $types = ViolationType::where('is_active', true)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name', 'base_fine', 'repeat_offense_multiplier']);
+
+        return response()->json($types);
     }
 
-    /**
-     * Get statistics by violation type
-     */
     public function getStatistics()
     {
-        $stats = ViolationType::with('violations')
+        $stats = ViolationType::leftJoin('violations', 'violations.violation_type_id', '=', 'violation_types.id')
             ->selectRaw('violation_types.*, COUNT(violations.id) as violation_count')
-            ->leftJoin('violations', 'violations.violation_type_id', '=', 'violation_types.id')
             ->groupBy('violation_types.id')
             ->orderByDesc('violation_count')
             ->get();

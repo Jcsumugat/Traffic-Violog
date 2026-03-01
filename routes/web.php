@@ -19,10 +19,25 @@ Route::get('/', function () {
 });
 
 Route::middleware('guest')->group(function () {
-    Route::get('/login',    [AuthController::class, 'loginPage'])->name('login');
-    Route::post('/login',   [AuthController::class, 'login']);
-    Route::get('/register', [AuthController::class, 'registerPage'])->name('register');
-    Route::post('/register',[AuthController::class, 'register']);
+    // ── Admin Login (default /login)
+    Route::get('/login',          [AuthController::class, 'loginPage'])->name('login');
+    Route::post('/login',         [AuthController::class, 'login']);
+
+    // ── PNP Officer Login
+    Route::get('/officer/login',  [AuthController::class, 'officerLoginPage'])->name('login.officer');
+    Route::post('/officer/login', [AuthController::class, 'login']);
+
+    // ── LGU Treasurer Login
+    Route::get('/lgu/login',      [AuthController::class, 'lguLoginPage'])->name('login.lgu');
+    Route::post('/lgu/login',     [AuthController::class, 'login']);
+
+    // ── PNP Registration (officer / pnp_admin)
+    Route::get('/register',       [AuthController::class, 'registerPage'])->name('register');
+    Route::post('/register',      [AuthController::class, 'register']);
+
+    // ── LGU Registration
+    Route::get('/lgu/register',   [AuthController::class, 'lguRegisterPage'])->name('register.lgu');
+    Route::post('/lgu/register',  [AuthController::class, 'lguRegister']);
 });
 
 // ============================================================================

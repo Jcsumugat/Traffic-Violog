@@ -26,6 +26,16 @@ cls
 echo Starting services...
 echo.
 
+REM Start Apache via XAMPP
+echo Starting Apache...
+start "" "C:\xampp\apache\bin\httpd.exe"
+timeout /t 3
+
+REM Start MySQL via XAMPP
+echo Starting MySQL...
+start "" "C:\xampp\mysql\bin\mysqld.exe" --defaults-file="C:\xampp\mysql\bin\my.ini"
+timeout /t 3
+
 REM Start Laravel development server in a new window
 echo [1/3] Starting Laravel Server on http://localhost:8000...
 start cmd /k "php -S 127.0.0.1:8081 -t public"

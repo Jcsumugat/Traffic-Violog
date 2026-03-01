@@ -95,28 +95,6 @@ class OfficerController extends Controller
         return redirect('/officers')->with('success', 'Officer created successfully');
     }
 
-    /**
-     * Show officer details
-     */
-    public function show(Officer $officer)
-    {
-        return inertia('Officers/Show', [
-            'officer' => $officer,
-            'statistics' => $officer->getStatistics()
-        ]);
-    }
-
-    /**
-     * Show form to edit officer
-     */
-    public function edit(Officer $officer)
-    {
-        return inertia('Officers/Edit', [
-            'officer' => $officer,
-            'roles' => ['officer', 'pnp_admin', 'lgu_admin'],
-            'departments' => ['Traffic Division', 'Finance', 'Administration', 'Other']
-        ]);
-    }
 
     /**
      * Update officer
