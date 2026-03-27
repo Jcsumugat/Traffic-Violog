@@ -21,10 +21,9 @@ class Payment extends Model
         'payment_date' => 'datetime',
     ];
 
-    // Relationships
     public function eticket()
     {
-        return $this->belongsTo(ETicket::class);
+        return $this->belongsTo(ETicket::class, 'eticket_id');
     }
 
     public function receivedBy()

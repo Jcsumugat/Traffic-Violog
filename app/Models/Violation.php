@@ -25,18 +25,20 @@ class Violation extends Model
         'description',
         'photo_evidence',
         'status',
-        'attempt_count'
+        'attempt_count',
     ];
 
     protected $casts = [
-        'violation_date' => 'datetime',
-        'violator_birthdate' => 'date',
-        'latitude' => 'decimal:8',
-        'longitude' => 'decimal:8',
-        'attempt_count' => 'integer',
+        'violation_date'    => 'date',       // ← 'date' not 'datetime' so toDateString() works
+        'violator_birthdate'=> 'date',
+        'latitude'          => 'decimal:8',
+        'longitude'         => 'decimal:8',
+        'attempt_count'     => 'integer',
     ];
 
-    // ===== RELATIONSHIPS =====
+    // =========================================================================
+    // RELATIONSHIPS
+    // =========================================================================
 
     public function officer()
     {
@@ -53,7 +55,9 @@ class Violation extends Model
         return $this->hasOne(ETicket::class);
     }
 
-    // ===== SCOPES =====
+    // =========================================================================
+    // SCOPES
+    // =========================================================================
 
     public function scopeByStatus($query, $status)
     {
@@ -103,11 +107,13 @@ class Violation extends Model
     public function scopeSearch($query, $term)
     {
         return $query->where('vehicle_plate', 'LIKE', "%{$term}%")
-                     ->orWhere('violator_name', 'LIKE', "%{$term}%")
-                     ->orWhere('violator_contact', 'LIKE', "%{$term}%");
+            ->orWhere('violator_name', 'LIKE', "%{$term}%")
+            ->orWhere('violator_contact', 'LIKE', "%{$term}%");
     }
 
-    // ===== HELPER METHODS =====
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
 
     public function isRecorded()
     {
@@ -150,22 +156,22 @@ class Violation extends Model
     public function calculatePenalty()
     {
         $baseFine = $this->violationType->base_fine ?? 0;
-        
+
         if ($this->isRepeatOffense()) {
             return $baseFine * $this->getRepeatOffenseMultiplier();
         }
-        
+
         return $baseFine;
     }
 
     public function updateStatus($newStatus)
     {
-        $validStatuses = ['recorded', 'ticketed', 'paid', 'contested', 'dismissed'];
-        
-        if (!in_array($newStatus, $validStatuses)) {
+        $validStatuses = ['recorded', 'submitted', 'ticketed', 'paid', 'contested', 'dismissed'];
+
+        if (! in_array($newStatus, $validStatuses)) {
             throw new \Exception("Invalid status: {$newStatus}");
         }
-        
+
         $this->update(['status' => $newStatus]);
         return $this;
     }
@@ -173,40 +179,40 @@ class Violation extends Model
     public function getFullDetails()
     {
         return [
-            'id' => $this->id,
+            'id'          => $this->id,
             'ticket_number' => $this->eticket->ticket_number ?? null,
-            'officer' => $this->officer->full_name ?? null,
+            'officer'     => $this->officer->full_name ?? null,
             'recorded_at' => $this->created_at,
-            'violator' => [
-                'name' => $this->violator_name,
-                'sex' => $this->violator_sex,
-                'address' => $this->violator_address,
+            'violator'    => [
+                'name'      => $this->violator_name,
+                'sex'       => $this->violator_sex,
+                'address'   => $this->violator_address,
                 'birthdate' => $this->violator_birthdate,
-                'age' => $this->violator_age,
-                'contact' => $this->violator_contact,
+                'age'       => $this->violator_age,
+                'contact'   => $this->violator_contact,
             ],
-            'vehicle' => [
-                'type' => $this->vehicle_type,
-                'plate' => $this->vehicle_plate,
+            'vehicle'     => [
+                'type'           => $this->vehicle_type,
+                'plate'          => $this->vehicle_plate,
                 'license_number' => $this->vehicle_license_number,
             ],
-            'violation' => [
-                'type' => $this->violationType->name ?? null,
-                'date' => $this->violation_date,
-                'location' => $this->location,
-                'latitude' => $this->latitude,
-                'longitude' => $this->longitude,
+            'violation'   => [
+                'type'        => $this->violationType->name ?? null,
+                'date'        => $this->violation_date,
+                'location'    => $this->location,
+                'latitude'    => $this->latitude,
+                'longitude'   => $this->longitude,
                 'description' => $this->description,
             ],
-            'evidence' => [
+            'evidence'    => [
                 'photo_url' => $this->photo_evidence,
             ],
-            'penalty' => [
-                'amount' => $this->calculatePenalty(),
-                'attempts' => $this->attempt_count,
+            'penalty'     => [
+                'amount'    => $this->calculatePenalty(),
+                'attempts'  => $this->attempt_count,
                 'is_repeat' => $this->isRepeatOffense(),
             ],
-            'status' => $this->status,
+            'status'      => $this->status,
         ];
     }
 
@@ -215,6 +221,22 @@ class Violation extends Model
         return self::byVehiclePlate($this->vehicle_plate)
             ->where('status', '!=', 'dismissed')
             ->orderBy('violation_date', 'desc')
+            ->get();
+    }
+
+    /**
+     * Get all violations for the same plate number.
+     * Used by ViolationController@show → passed to Show.jsx offense history timeline.
+     */
+    public function getOffenseHistory()
+    {
+        if (! $this->vehicle_plate) {
+            return collect([$this]);
+        }
+
+        return self::where('vehicle_plate', $this->vehicle_plate)
+            ->with(['officer'])
+            ->orderBy('violation_date')
             ->get();
     }
 }

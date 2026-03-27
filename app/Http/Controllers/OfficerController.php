@@ -8,12 +8,12 @@ use Illuminate\Support\Facades\Hash;
 
 class OfficerController extends Controller
 {
-    /**
-     * Display list of officers
-     */
-    public function index(Request $request)
-    {
-        $officers = Officer::when($request->role, function($q) use ($request) {
+
+  public function index(Request $request)
+{
+    $officers = Officer::where('id', '!=', auth()->id())      
+        ->where('role', '!=', 'lgu_admin')                    
+        ->when($request->role, function($q) use ($request) {
             $q->where('role', $request->role);
         })
         ->when($request->department, function($q) use ($request) {
@@ -32,20 +32,18 @@ class OfficerController extends Controller
         ->orderBy('first_name')
         ->paginate(20);
 
-        return inertia('Officers/Index', [
-            'officers' => $officers,
-            'filters' => [
-                'role' => $request->role,
-                'department' => $request->department,
-                'search' => $request->search,
-                'status' => $request->status,
-            ]
-        ]);
-    }
+    return inertia('Officers/Index', [
+        'officers' => $officers,
+        'filters' => [
+            'role'       => $request->role,
+            'department' => $request->department,
+            'search'     => $request->search,
+            'status'     => $request->status,
+        ]
+    ]);
+}
 
-    /**
-     * Show form to create officer
-     */
+
     public function create()
     {
         return inertia('Officers/Create', [
@@ -54,9 +52,7 @@ class OfficerController extends Controller
         ]);
     }
 
-    /**
-     * Store new officer
-     */
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -96,9 +92,7 @@ class OfficerController extends Controller
     }
 
 
-    /**
-     * Update officer
-     */
+
     public function update(Request $request, Officer $officer)
     {
         $validated = $request->validate([
@@ -121,9 +115,7 @@ class OfficerController extends Controller
         return redirect('/officers')->with('success', 'Officer updated successfully');
     }
 
-    /**
-     * Deactivate officer
-     */
+
     public function destroy(Officer $officer)
     {
         // Prevent deletion of currently logged in user
@@ -136,9 +128,7 @@ class OfficerController extends Controller
         return redirect('/officers')->with('success', 'Officer deactivated successfully');
     }
 
-    /**
-     * Reset officer password
-     */
+
     public function resetPassword(Request $request, Officer $officer)
     {
         $validated = $request->validate([
@@ -152,9 +142,7 @@ class OfficerController extends Controller
         return back()->with('success', 'Password reset successfully');
     }
 
-    /**
-     * Activate/Deactivate officer
-     */
+
     public function toggleActive(Officer $officer)
     {
         // Prevent deactivating yourself

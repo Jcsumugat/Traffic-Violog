@@ -31,13 +31,9 @@ export default function LGULogin({ errors: serverErrors = {} }) {
                 <div style={s.leftPanel}>
                     <div style={s.leftContent}>
                         {/* Coin/seal emblem */}
-                        <div style={s.emblemRing}>
-                            <div style={s.emblemCore}>
-                                <span style={s.emblemIcon}>🏛️</span>
-                            </div>
-                        </div>
+                        <div style={s.emblemIcon}>🏛️</div>
 
-                        <h1 style={s.brandTitle}>LGU Treasurer</h1>
+                        <h1 style={s.brandSub}>LGU Treasurer</h1>
                         <p style={s.brandSub}>Municipal Revenue Portal</p>
 
                         <div style={s.divider} />
@@ -431,12 +427,11 @@ const s = {
         alignItems: "center",
         justifyContent: "center",
     },
-    emblemIcon: { fontSize: "28px" },
-    brandTitle: {
-        fontSize: "22px",
-        fontWeight: 700,
-        color: "#f0fdf4",
-        letterSpacing: "-0.2px",
+    emblemIcon: {
+        fontSize: "90px",
+        lineHeight: 1,
+        marginBottom: "16px",
+        filter: "drop-shadow(0 4px 16px rgba(0,0,0,0.3))",
     },
     brandSub: {
         fontSize: "11px",

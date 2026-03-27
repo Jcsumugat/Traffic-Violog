@@ -10,151 +10,158 @@ use Illuminate\Http\Request;
 
 class ETicketController extends Controller
 {
-    protected $eTicketService;
+    protected ETicketService $eTicketService;
 
+    // ── FIX: inject the service via constructor ───────────────────────────────
+    public function __construct(ETicketService $eTicketService)
+    {
+        $this->eTicketService = $eTicketService;
+    }
 
-
-    /**
-     * Display list of e-tickets
-     */
+    // -------------------------------------------------------------------------
+    // LIST
+    // -------------------------------------------------------------------------
     public function index(Request $request)
     {
         $etickets = ETicket::with(['violation', 'payments'])
-            ->when($request->status, function($q) use ($request) {
-                $q->where('status', $request->status);
-            })
-            ->when($request->search, function($q) use ($request) {
+            ->when($request->status, fn($q) => $q->where('status', $request->status))
+            ->when($request->search, fn($q) =>
                 $q->where('ticket_number', 'LIKE', "%{$request->search}%")
                   ->orWhere('violator_name', 'LIKE', "%{$request->search}%")
-                  ->orWhere('violator_phone', 'LIKE', "%{$request->search}%");
-            })
-            ->when($request->date_from, function($q) use ($request) {
-                $q->whereDate('created_at', '>=', $request->date_from);
-            })
-            ->when($request->date_to, function($q) use ($request) {
-                $q->whereDate('created_at', '<=', $request->date_to);
-            })
-            ->orderBy('created_at', 'desc')
+                  ->orWhere('violator_phone', 'LIKE', "%{$request->search}%"))
+            ->when($request->date_from, fn($q) => $q->whereDate('created_at', '>=', $request->date_from))
+            ->when($request->date_to,   fn($q) => $q->whereDate('created_at', '<=', $request->date_to))
+            ->orderByDesc('created_at')
             ->paginate(20);
 
         return inertia('ETickets/Index', [
             'etickets' => $etickets,
-            'statuses' => ['issued', 'delivered', 'paid', 'overdue', 'disputed', 'dismissed']
+            'statuses' => ['ticketed', 'paid', 'overdue'],
         ]);
     }
 
-    /**
-     * Show e-ticket details
-     */
-    public function show(ETicket $eticket)
-    {
-        return inertia('ETickets/Show', [
-            'eticket' => $eticket->load(['violation', 'payments'])
-        ]);
-    }
+    // -------------------------------------------------------------------------
+    // SHOW
+    // -------------------------------------------------------------------------
+public function show(ETicket $eticket)
+{
+    $eticket->load([
+        'violation.officer',
+        'violation.violationType',
+    ]);
 
-    /**
-     * Update e-ticket status
-     */
-    public function updateStatus(Request $request, ETicket $eticket)
-    {
-        // Only PNP Admin or LGU Admin can update status
-        if (!in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
-            abort(403, 'Unauthorized access');
-        }
+    return inertia('ETickets/Show', [
+        'eticket' => $eticket,
+    ]);
+}
 
-        $validated = $request->validate([
-            'status' => 'required|in:issued,delivered,paid,overdue,disputed,dismissed'
-        ]);
-
-        $eticket->update($validated);
-
-        return back()->with('success', 'E-ticket status updated');
-    }
-
-    /**
-     * Resend e-ticket notification
-     */
-    public function resend(Request $request, ETicket $eticket)
-    {
-        // Only PNP Admin or LGU Admin can resend
-        if (!in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
-            abort(403, 'Unauthorized access');
-        }
-
-        try {
-            // TODO: Implement email/SMS sending
-            // For now, just update the sent date
-            $eticket->update(['sent_date' => now()]);
-
-            return back()->with('success', 'E-ticket sent successfully');
-        } catch (\Exception $e) {
-            return back()->withErrors(['error' => 'Failed to send e-ticket: ' . $e->getMessage()]);
-        }
-    }
-
-    /**
-     * Generate e-ticket from violation
-     */
+    // -------------------------------------------------------------------------
+    // GENERATE FROM VIOLATION  ← the broken one, now fixed
+    // -------------------------------------------------------------------------
     public function generateFromViolation(Violation $violation)
     {
-        // Check if e-ticket already exists
+        // Role guard: only PNP Admin
+        if (auth()->user()->role !== 'pnp_admin') {
+            abort(403, 'Only PNP Admins can issue e-tickets.');
+        }
+
+        // Status guard: violation must be submitted
+        if ($violation->status !== 'submitted') {
+            return back()->withErrors(['error' => 'Only submitted violations can be issued an e-ticket.']);
+        }
+
+        // Duplicate guard: already has a ticket
         if ($violation->eticket) {
-            return back()->withErrors(['error' => 'E-ticket already exists for this violation']);
+            return back()->withErrors(['error' => 'An e-ticket has already been issued for this violation.']);
         }
 
         try {
             $eticket = $this->eTicketService->generateTicket($violation);
 
-            return back()->with('success', 'E-ticket generated successfully');
+            return back()->with('success', "E-ticket {$eticket->ticket_number} issued successfully.");
+
         } catch (\Exception $e) {
             return back()->withErrors(['error' => 'Failed to generate e-ticket: ' . $e->getMessage()]);
         }
     }
 
-    /**
-     * Get e-ticket statistics for dashboard
-     */
+    // -------------------------------------------------------------------------
+    // UPDATE STATUS
+    // -------------------------------------------------------------------------
+    public function updateStatus(Request $request, ETicket $eticket)
+    {
+        if (! in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
+            abort(403, 'Unauthorized access');
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:ticketed,paid,overdue',
+        ]);
+
+        $eticket->update($validated);
+
+        return back()->with('success', 'E-ticket status updated.');
+    }
+
+    // -------------------------------------------------------------------------
+    // RESEND
+    // -------------------------------------------------------------------------
+    public function resend(Request $request, ETicket $eticket)
+    {
+        if (! in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
+            abort(403, 'Unauthorized access');
+        }
+
+        // TODO: wire up email/SMS notification
+        $eticket->update(['sent_date' => now()]);
+
+        return back()->with('success', 'E-ticket sent successfully.');
+    }
+
+    // -------------------------------------------------------------------------
+    // CHECK & MARK OVERDUE  (cron target)
+    // -------------------------------------------------------------------------
+    public function checkAndMarkOverdue()
+    {
+        if (auth()->check() && ! in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
+            abort(403, 'Unauthorized access');
+        }
+
+        $overdueCount = ETicket::whereNotIn('status', ['paid'])
+            ->whereDate('due_date', '<', now()->toDateString())
+            ->update(['status' => 'overdue']);
+
+        return response()->json([
+            'message' => "{$overdueCount} e-ticket(s) marked as overdue.",
+            'count'   => $overdueCount,
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // STATISTICS  (dashboard)
+    // -------------------------------------------------------------------------
     public function getStatistics(Request $request)
     {
         $startDate = $request->date_from ?? now()->subMonth();
-        $endDate = $request->date_to ?? now();
+        $endDate   = $request->date_to   ?? now();
 
         $statusBreakdown = ETicket::whereBetween('created_at', [$startDate, $endDate])
             ->selectRaw('status, COUNT(*) as count, SUM(fine_amount) as total_amount')
             ->groupBy('status')
             ->get();
 
-        $totalIssued = ETicket::whereBetween('created_at', [$startDate, $endDate])->count();
+        $totalIssued      = ETicket::whereBetween('created_at', [$startDate, $endDate])->count();
         $totalCollectable = ETicket::whereBetween('created_at', [$startDate, $endDate])->sum('fine_amount');
-        $totalCollected = Payment::whereBetween('payment_date', [$startDate, $endDate])->sum('amount_paid');
+        $totalCollected   = Payment::whereBetween('payment_date', [$startDate, $endDate])->sum('amount_paid');
 
         return response()->json([
-            'total_issued' => $totalIssued,
+            'total_issued'      => $totalIssued,
             'total_collectable' => $totalCollectable,
-            'total_collected' => $totalCollected,
-            'collection_rate' => $totalCollectable > 0 ? ($totalCollected / $totalCollectable) * 100 : 0,
-            'status_breakdown' => $statusBreakdown,
-        ]);
-    }
-
-    /**
-     * Mark overdue tickets (can be called by cron job)
-     */
-    public function checkAndMarkOverdue()
-    {
-        // Only PNP Admin or system cron job
-        if (auth()->user() && !in_array(auth()->user()->role, ['pnp_admin', 'lgu_admin'])) {
-            abort(403, 'Unauthorized access');
-        }
-
-        $overdueCount = ETicket::where('status', '!=', 'paid')
-            ->where('due_date', '<', now()->date)
-            ->update(['status' => 'overdue']);
-
-        return response()->json([
-            'message' => "{$overdueCount} e-tickets marked as overdue",
-            'count' => $overdueCount
+            'total_collected'   => $totalCollected,
+            'collection_rate'   => $totalCollectable > 0
+                ? round(($totalCollected / $totalCollectable) * 100, 2)
+                : 0,
+            'status_breakdown'  => $statusBreakdown,
         ]);
     }
 }

@@ -5,49 +5,63 @@ A comprehensive traffic violation recording and management system for the Philip
 **Client:** University of Antique Tario-Lim Memorial Campus (UA TLMC)
 **Budget:** ₱40,000
 **Timeline:** 8 weeks
-**Status:** 🟢 Active Development - Week 3 (78% Complete)
+**Status:** 🟢 Active Development - Week 3 (88% Complete)
 
 ---
 
 ## 🎨 Design System & Theme
 
-### Color Palette
+### Color Palette — PNP (Navy Blue)
 
-| Token          | Hex       | Usage                          |
-| -------------- | --------- | ------------------------------ |
-| Primary Dark   | `#0a2d6e` | Sidebar top                    |
-| Primary Mid    | `#1554a0` | Sidebar mid                    |
-| Primary Light  | `#2e7ed6` | Sidebar bottom, links, accents |
-| Action Blue    | `#1d64c8` | Buttons, active states         |
-| Success Green  | `#15803d` | Save/Submit, paid status       |
-| Warning Amber  | `#d97706` | Ticketed status, alerts        |
-| Danger Red     | `#dc2626` | Delete, errors, overdue        |
-| Surface        | `#ffffff` | Cards, form backgrounds        |
-| Page BG        | `#f1f5f9` | Main content area              |
-| Border         | `#e5e7eb` | Card/input borders             |
-| Text Primary   | `#111827` | Headings, main text            |
-| Text Secondary | `#6b7280` | Subtitles, labels              |
+| Token         | Hex       | Usage                          |
+|---------------|-----------|--------------------------------|
+| Primary Dark  | `#0a2d6e` | Sidebar top                    |
+| Primary Mid   | `#1554a0` | Sidebar mid                    |
+| Primary Light | `#2e7ed6` | Sidebar bottom, links, accents |
+| Action Blue   | `#1d64c8` | Buttons, active states         |
+
+### Color Palette — LGU (Emerald Green)
+
+| Token         | Hex       | Usage                                |
+|---------------|-----------|--------------------------------------|
+| Green Dark    | `#14532d` | Sidebar top, button gradient start   |
+| Green Mid     | `#166534` | Topbar gradient, table headers       |
+| Green Base    | `#15803d` | Primary buttons, active states       |
+| Green Light   | `#d1fae5` | Card borders, table borders          |
+| Green Surface | `#f0fdf4` | Page background, table header bg     |
+
+### Shared Palette
+
+| Token          | Hex       | Usage                       |
+|----------------|-----------|-----------------------------|
+| Success Green  | `#15803d` | Save/Submit, paid status    |
+| Warning Amber  | `#d97706` | Ticketed status, alerts     |
+| Danger Red     | `#dc2626` | Delete, errors, overdue     |
+| Surface        | `#ffffff` | Cards, form backgrounds     |
+| Border         | `#e5e7eb` | Card/input borders          |
+| Text Primary   | `#111827` | Headings, main text         |
+| Text Secondary | `#6b7280` | Subtitles, labels           |
 
 ### Typography
 
 - **Font:** Inter (Google Fonts) — loaded via `@import` in component `<style>` tags
-- **Weights used:** 400 (body), 500 (labels), 600 (buttons/nav), 700 (headings)
+- **Weights used:** 400 (body), 500 (labels), 600 (buttons/nav), 700 (headings), 800 (large figures)
 
 ### Layout
 
-- **Sidebar width:** 240px fixed, navy blue gradient
-- **Topbar height:** 56px, white with bottom border
+- **Sidebar width:** 240px fixed
+- **Topbar height:** 56px
 - **Content padding:** 24px
 - **Card border-radius:** 12px
 - **Button border-radius:** 8px
 
-### Design Principles
+### Role Theming
 
-- PNP official navy blue as dominant color
-- Clean white cards on light gray (`#f1f5f9`) page background
-- Role color badges: blue (officer), teal (pnp_admin), purple (lgu_admin)
-- Consistent status badge system across all tables
-- Mobile-first responsive — sidebar collapses on screens ≤ 768px
+| Role      | Sidebar            | Topbar      | Page BG   | Accent        |
+|-----------|--------------------|-------------|-----------|---------------|
+| officer   | Navy blue gradient | White       | `#f1f5f9` | Blue `#1d64c8`|
+| pnp_admin | Navy blue gradient | White       | `#f1f5f9` | Teal `#0f766e`|
+| lgu_admin | Emerald gradient   | Green gradient | `#f0fdf4` | Green `#15803d`|
 
 ---
 
@@ -69,13 +83,35 @@ A comprehensive traffic violation recording and management system for the Philip
 ### Tables (6)
 
 | Table             | Purpose                                   | Status     |
-| ----------------- | ----------------------------------------- | ---------- |
+|-------------------|-------------------------------------------|------------|
 | `officers`        | All users (officer, pnp_admin, lgu_admin) | ✅ Created |
 | `violation_types` | Types of violations with fines            | ✅ Created |
 | `violations`      | All recorded violations                   | ✅ Created |
 | `etickets`        | E-tickets generated from violations       | ✅ Created |
 | `payments`        | Payment records                           | ✅ Created |
 | `attendance`      | Officer login/logout tracking             | ✅ Created |
+
+### Key Columns — violations
+
+| Column                   | Type    | Notes                                              |
+|--------------------------|---------|----------------------------------------------------|
+| `attempt_count`          | integer | Auto-set on create/update — counts prior offenses  |
+| `status`                 | enum    | recorded → submitted → ticketed → paid             |
+| `officer_id`             | FK      | Recording officer                                  |
+| `violation_type_id`      | FK      | Links to violation_types                           |
+
+### Fine Calculation
+
+```
+fine = base_fine × multiplier^(attempt_count - 1)
+
+Example: base=₱500, multiplier=1.5
+  1st offense: ₱500 × 1.5^0 = ₱500.00
+  2nd offense: ₱500 × 1.5^1 = ₱750.00
+  3rd offense: ₱500 × 1.5^2 = ₱1,125.00
+```
+
+`attempt_count` is recalculated on every store/update by counting matching `violator_name` + `violation_type_id` records.
 
 ### .env Config
 
@@ -94,288 +130,267 @@ DB_PASSWORD=
 
 ## 📱 React Components — Full Status
 
-| Component           | File Path                            | Role Access          | Status  |
-| ------------------- | ------------------------------------ | -------------------- | ------- |
-| Login               | `Pages/Auth/Login.jsx`               | All                  | ✅ DONE |
-| Register            | `Pages/Auth/Register.jsx`            | All                  | ✅ DONE |
-| AuthenticatedLayout | `Layouts/AuthenticatedLayout.jsx`    | All                  | ✅ DONE |
-| PNPDashboard        | `Pages/Dashboard/PNPDashboard.jsx`   | pnp_admin            | ✅ DONE |
-| LGUDashboard        | `Pages/Dashboard/LGUDashboard.jsx`   | lgu_admin            | ✅ DONE |
-| AdminDashboard      | `Pages/Dashboard/AdminDashboard.jsx` | officer              | ✅ DONE |
-| Violations/Create   | `Pages/Violations/Create.jsx`        | officer              | ✅ DONE |
-| Violations/Index    | `Pages/Violations/Index.jsx`         | officer, pnp_admin   | ✅ DONE |
-| Violations/Show     | `Pages/Violations/Show.jsx`          | officer, pnp_admin   | 🔴 TODO |
-| Violations/Edit     | `Pages/Violations/Edit.jsx`          | officer              | 🔴 TODO |
-| Payments/Index      | `Pages/Payments/Index.jsx`           | lgu_admin            | 🔴 TODO |
-| Payments/Create     | `Pages/Payments/Create.jsx`          | lgu_admin            | 🔴 TODO |
-| ETickets/Index      | `Pages/ETickets/Index.jsx`           | pnp_admin, lgu_admin | 🔴 TODO |
-| ViolationReport     | `Pages/Reports/ViolationReport.jsx`  | pnp_admin            | 🔴 TODO |
-| PaymentReceipt      | `Pages/Reports/PaymentReceipt.jsx`   | lgu_admin            | 🔴 TODO |
+| Component           | File Path                            | Role Access          | Status   |
+|---------------------|--------------------------------------|----------------------|----------|
+| Login               | `Pages/Auth/Login.jsx`               | All                  | ✅ DONE  |
+| LGU Login           | `Pages/Auth/LGULogin.jsx`            | lgu_admin            | ✅ DONE  |
+| Register            | `Pages/Auth/Register.jsx`            | All                  | ✅ DONE  |
+| AuthenticatedLayout | `Layouts/AuthenticatedLayout.jsx`    | All                  | ✅ DONE  |
+| PNPDashboard        | `Pages/Dashboard/PNPDashboard.jsx`   | pnp_admin            | ✅ DONE  |
+| LGUDashboard        | `Pages/Dashboard/LGUDashboard.jsx`   | lgu_admin            | ✅ DONE  |
+| AdminDashboard      | `Pages/Dashboard/AdminDashboard.jsx` | officer              | ✅ DONE  |
+| Violations/Create   | `Pages/Violations/Create.jsx`        | officer              | ✅ DONE  |
+| Violations/Index    | `Pages/Violations/Index.jsx`         | officer, pnp_admin   | ✅ DONE  |
+| Violations/Show     | `Pages/Violations/Show.jsx`          | officer, pnp_admin   | ✅ DONE  |
+| Violations/Edit     | `Pages/Violations/Edit.jsx`          | officer              | ✅ DONE  |
+| ViolationTypes/Index| `Pages/ViolationTypes/Index.jsx`     | pnp_admin            | ✅ DONE  |
+| Payments/Index      | `Pages/Payments/Index.jsx`           | lgu_admin            | ✅ DONE  |
+| Payments/Create     | `Pages/Payments/Create.jsx`          | lgu_admin            | 🔴 TODO  |
+| ETickets/Index      | `Pages/ETickets/Index.jsx`           | pnp_admin, lgu_admin | 🔴 TODO  |
+| ViolationReport     | `Pages/Reports/ViolationReport.jsx`  | pnp_admin            | 🔴 TODO  |
+| PaymentReceipt      | `Pages/Reports/PaymentReceipt.jsx`   | lgu_admin            | 🔴 TODO  |
 
 ---
 
 ## 🧩 Component Details
 
-### ✅ Login.jsx
-
-**Path:** `resources/js/Pages/Auth/Login.jsx`
-**Design:** Split-panel — navy blue left panel (branding) + white right panel (form)
-**Features:**
-
-- Role quick-pick buttons (auto-fills username for testing)
-- Show/hide password toggle
-- Remember me checkbox
-- Laravel validation error display
-- Fade-in mount animation
-
-**Role Quick-Pick:**
-| Button | Auto-fills |
-|--------|-----------|
-| 🚔 PNP Officer | `officer1` |
-| 👮 PNP Admin | `admin_pnp` |
-| 💼 LGU Treasurer | `admin_lgu` |
-
-**Controller:**
-
-```php
-public function loginPage() {
-    return Inertia::render('Auth/Login');
-}
-```
-
----
-
-### ✅ Register.jsx
-
-**Path:** `resources/js/Pages/Auth/Register.jsx`
-**Design:** Same split-panel as Login, left panel shows live step tracker
-**Features:**
-
-- 2-step form (Step 1: Role + Personal, Step 2: Account credentials)
-- Badge Number appears only for officer/pnp_admin
-- Age auto-calculates from birthdate
-- Live password match indicator
-- Back button preserves Step 1 data
-
-**Controller:**
-
-```php
-public function registerPage() {
-    return Inertia::render('Auth/Register');
-}
-```
-
----
-
 ### ✅ AuthenticatedLayout.jsx
 
 **Path:** `resources/js/Layouts/AuthenticatedLayout.jsx`
-**Features:**
 
-- Fixed 240px sidebar with PNP navy gradient
-- Role-based navigation menus
-- **Nav active state fix** — `/violations/create` and `/violations` no longer both highlight simultaneously
+**Role-aware theming** — automatically applies the correct color theme based on the logged-in user's role:
+
+- `officer` / `pnp_admin` → Navy blue sidebar + white topbar + slate page background
+- `lgu_admin` → Emerald green sidebar + green gradient topbar + light green page background
+
+**Features:**
+- Fixed 240px sidebar with role-specific gradient
+- Logo icon: 🚦 for PNP, 🏛️ for LGU
+- Role badge in sidebar (color-matched to role)
 - Mobile hamburger toggle with slide-in sidebar + dark overlay
+- Active nav dot changes color per role
 - User dropdown in topbar (profile link, sign out)
-- Initials avatar from first/last name
+- Topbar text/border colors adapt to LGU green theme
 
 **Active State Logic:**
-
 - `/dashboard`, `/violations/create`, `/profile` → exact match only
 - `/violations` → matches `/violations` and `/violations/123` but NOT `/violations/create`
 - All others → exact or sub-path match
 
 **Navigation per Role:**
-| Officer | PNP Admin | LGU Treasurer |
-|---------|-----------|---------------|
-| Dashboard | Dashboard | Dashboard |
-| Record Violation | All Violations | Payments |
-| My Violations | E-Tickets | E-Tickets |
-| My Profile | Manage Officers | My Profile |
-| | Violation Types | |
-| | My Profile | |
 
-**Usage:**
-
-```jsx
-import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
-
-export default function MyPage() {
-    return (
-        <AuthenticatedLayout title="Page Title">
-            <div>content</div>
-        </AuthenticatedLayout>
-    );
-}
-```
-
-**Required — `HandleInertiaRequests.php`:**
-
-```php
-public function share(Request $request): array {
-    return [
-        ...parent::share($request),
-        'auth' => ['user' => $request->user()],
-    ];
-}
-```
+| Officer             | PNP Admin           | LGU Treasurer |
+|---------------------|---------------------|---------------|
+| Dashboard           | Dashboard           | Dashboard     |
+| Record Violation    | All Violations      | Payments      |
+| My Violations       | E-Tickets           | E-Tickets     |
+| My Profile          | Manage Officers     | My Profile    |
+|                     | Violation Types     |               |
+|                     | My Profile          |               |
 
 ---
 
-### ✅ PNPDashboard.jsx
+### ✅ Violations/Show.jsx
 
-**Path:** `resources/js/Pages/Dashboard/PNPDashboard.jsx`
-**Role:** pnp_admin
+**Path:** `resources/js/Pages/Violations/Show.jsx`
+**Role:** officer (own), pnp_admin (all)
+
 **Features:**
-
-- 4 stat cards (Total Violations, Vehicle Types, Active Officers, Days Tracked)
-- Line chart — daily violations trend
-- Pie/donut chart — vehicle type breakdown with legend
-- Top 5 officers leaderboard with progress bars
-- Date range filter
-
----
-
-### ✅ LGUDashboard.jsx
-
-**Path:** `resources/js/Pages/Dashboard/LGUDashboard.jsx`
-**Role:** lgu_admin
-**Features:**
-
-- 4 stat cards (Total Collected ₱, Total Fines ₱, Collection Rate %, Overdue count)
-- Red overdue alert banner (shows only when count > 0)
-- Area chart — daily revenue
-- Pie/donut chart — ticket status breakdown
-- Payment status summary table with share % bars
-- Date range filter
-
----
-
-### ✅ AdminDashboard.jsx
-
-**Path:** `resources/js/Pages/Dashboard/AdminDashboard.jsx`
-**Role:** officer
-**Controller returns:** `Dashboard/AdminDashboard`
-**Features:**
-
-- Welcome banner with name, badge number, initials avatar
-- Total violations recorded stat
-- 3 quick action cards (Record Violation, View My Records, My Profile)
-- Reminders panel (yellow tips card)
-
----
-
-### ✅ Violations/Create.jsx
-
-**Path:** `resources/js/Pages/Violations/Create.jsx`
-**Role:** officer
-**Features:**
-
-- 4-section tabbed form with Prev/Next navigation
-- **Section 1 — Violator Info:** Name, Contact, Sex, Birthdate, Age (auto-calc), Address
-- **Section 2 — Vehicle Info:** Vehicle type icon picker, Plate number (auto-uppercase), License number
-- **Section 3 — Violation Info:** Violation type dropdown (shows fine), Date, Location, GPS auto-capture, Description
-- **Section 4 — Evidence:** Camera capture (rear cam on mobile), File upload, Preview, Review summary
-- POSTs to `/violations` with `forceFormData: true`
-
-**Controller:**
-
-```php
-public function create() {
-    return inertia('Violations/Create', [
-        'violationTypes' => ViolationType::where('is_active', 1)->get(),
-    ]);
-}
-```
-
----
-
-### ✅ Violations/Index.jsx
-
-**Path:** `resources/js/Pages/Violations/Index.jsx`
-**Role:** officer (own records), pnp_admin (all records)
-**Features:**
-
-- Search (name, plate, ticket) with Enter key support
-- Filter: Status, Vehicle Type, Date range
-- Responsive table with horizontal scroll
-- Color-coded status badges
-- Role-based action buttons per row
-- Pagination (Inertia links)
+- Two-column layout: details left, fine breakdown + evidence right
+- Fine Schedule card showing 1st/2nd/3rd tiers — current highlighted in blue
+- Offense History timeline: all violations by same violator + same type, chronological
+- Role-based action buttons: Submit (officer), Edit (officer, recorded only), Issue E-Ticket (pnp_admin, submitted only), Delete (pnp_admin)
+- GPS opens Google Maps
+- Evidence photo with fallback + full-size link
+- Status badges, vehicle icons
 - Delete confirmation modal
-- Context-aware empty state
 
-**Role-based actions:**
-| Role | Actions |
-|------|---------|
-| Officer | View, Edit + Submit _(recorded only)_ |
-| PNP Admin | View, Issue Ticket _(submitted only)_, Delete |
-| LGU Treasurer | View only |
-
-**Controller:**
-
+**Controller Props Required:**
 ```php
-public function index(Request $request) {
-    $query = Violation::with(['violation_type', 'officer'])
-        ->when(auth()->user()->role === 'officer',
-            fn($q) => $q->where('officer_id', auth()->id()))
-        ->when($request->search, fn($q) =>
-            $q->where('violator_name', 'like', "%{$request->search}%")
-              ->orWhere('vehicle_plate', 'like', "%{$request->search}%"))
-        ->when($request->status,    fn($q) => $q->where('status', $request->status))
-        ->when($request->vehicle,   fn($q) => $q->where('vehicle_type', $request->vehicle))
-        ->when($request->date_from, fn($q) => $q->whereDate('violation_date', '>=', $request->date_from))
-        ->when($request->date_to,   fn($q) => $q->whereDate('violation_date', '<=', $request->date_to))
-        ->latest()->paginate(15)->withQueryString();
-
-    return inertia('Violations/Index', [
-        'violations'     => $query,
-        'filters'        => $request->only(['search','status','vehicle','date_from','date_to']),
-        'violationTypes' => ViolationType::where('is_active', 1)->get(),
-    ]);
-}
+return inertia('Violations/Show', [
+    'violation'         => $violation,          // with officer + violationType
+    'violationType'     => $violation->violationType,
+    'offenseHistory'    => $offenseHistory,     // collection with officer
+    'canEdit'           => bool,
+    'canDelete'         => bool,
+    'canSubmit'         => bool,
+    'canGenerateTicket' => bool,
+]);
 ```
 
 ---
 
-## 🔧 Backend Status
+### ✅ Violations/Edit.jsx
 
-### Controllers (no `$this->middleware()` — Laravel 12 removed it)
+**Path:** `resources/js/Pages/Violations/Edit.jsx`
+**Role:** officer (own record, recorded status only)
 
-| Controller              | Status                                         |
-| ----------------------- | ---------------------------------------------- |
-| AuthController          | ✅                                             |
-| DashboardController     | ✅                                             |
-| ViolationController     | 🟡 (index/create done, store/show/edit needed) |
-| PaymentController       | ✅                                             |
-| ETicketController       | ✅                                             |
-| OfficerController       | ✅                                             |
-| ViolationTypeController | ✅                                             |
-| ProfileController       | ✅                                             |
+**Features:**
+- Same 4-section tabbed form as Create.jsx
+- Pre-filled from existing violation data
+- Live fine calculator on Step 3 — shows escalated amount for repeat offenders
+- Photo upload: replaces existing, or keeps old if blank
+- Per-step validation with jump-back on server errors
 
-### Models
+**Controller Props Required:**
+```php
+return inertia('Violations/Edit', [
+    'violation'      => $violation,
+    'violationTypes' => ViolationType::where('is_active', 1)->get(),
+    'offenseCount'   => $offenseCount,
+]);
+```
 
-| Model             | Status | Notes                      |
-| ----------------- | ------ | -------------------------- |
-| User.php          | ✅     | Points to `officers` table |
-| Officer.php       | ✅     | Enhanced with scopes       |
-| Violation.php     | ✅     | Enhanced with penalty calc |
-| ETicket.php       | ✅     |                            |
-| Payment.php       | ✅     |                            |
-| ViolationType.php | ✅     |                            |
-| Attendance.php    | ✅     | New                        |
+---
+
+### ✅ ViolationTypes/Index.jsx
+
+**Path:** `resources/js/Pages/ViolationTypes/Index.jsx`
+**Role:** pnp_admin
+
+**Features:**
+- Stats: Total Types, Active, Inactive, Avg Base Fine
+- Search + status filter
+- Table with Code, Name, Base Fine, Repeat Fine, Multiplier, Status, Actions
+- View modal, Edit/Create modal (inline), Delete modal, Toggle Active/Inactive
+- Pagination
+
+---
+
+### ✅ Payments/Index.jsx
+
+**Path:** `resources/js/Pages/Payments/Index.jsx`
+**Role:** lgu_admin
+
+**Features:**
+- Full emerald green LGU theme (borders, headers, buttons, badges all green)
+- 4 stat cards: Total Payments, Total Collected (₱), Cash count, Digital count
+- Filter: search (name/ticket), payment method, date range
+- Table columns: Ticket No., Violator + plate, Fine Amount, Amount Paid (with "Partial" indicator), Method badge, Date Paid, Ticket Status badge, Received By, Actions
+- Action buttons: View, 🖨️ Receipt, 🗑️ Delete
+- Delete modal warns that e-ticket reverts to overdue
+- Pagination with green active page
+
+**Controller Props Required:**
+```php
+return inertia('Payments/Index', [
+    'payments' => $payments,  // paginated, with eticket.violation + receivedBy
+    'filters'  => $request->only(['search', 'payment_method', 'date_from', 'date_to']),
+]);
+```
+
+---
+
+## 🔧 Backend — Controllers
+
+> **Note:** Laravel 12 removed `$this->middleware()` in controllers. All auth checks are done via `auth()->user()->role` inline or route middleware.
+
+### ViolationController
+
+**File:** `app/Http/Controllers/ViolationController.php`
+
+| Method    | Route                                    | Description                                  |
+|-----------|------------------------------------------|----------------------------------------------|
+| `index`   | GET /violations                          | List violations, filtered by role            |
+| `create`  | GET /violations/create                   | Return create form with violation types      |
+| `store`   | POST /violations                         | Validate + save, auto-set `attempt_count`    |
+| `show`    | GET /violations/{violation}              | Load offense history + permission flags      |
+| `edit`    | GET /violations/{violation}/edit         | Guard: officer + own + recorded              |
+| `update`  | PATCH /violations/{violation}            | Handle photo swap + recalc `attempt_count`   |
+| `destroy` | DELETE /violations/{violation}           | Delete record + photo from storage           |
+| `submit`  | POST /violations/{violation}/submit      | recorded → submitted                         |
+
+**Important — Relationship naming:**
+```php
+// Correct — use camelCase matching the Eloquent method name
+$violation->load(['officer', 'violationType']);
+->with(['officer', 'violationType'])
+
+// Wrong — snake_case breaks eager loading
+->with(['officer', 'violation_type'])  // ❌
+```
+
+### ViolationTypeController
+
+**File:** `app/Http/Controllers/ViolationTypeController.php`
+
+**Important — Route model binding:**
+Route wildcard is `{violation_type}` (snake_case). Controller method parameters must match exactly:
+
+```php
+// Correct
+public function show(ViolationType $violation_type) { ... }
+public function edit(ViolationType $violation_type) { ... }
+public function update(Request $request, ViolationType $violation_type) { ... }
+public function destroy(ViolationType $violation_type) { ... }
+public function toggleActive(ViolationType $violation_type) { ... }
+
+// Wrong — causes 403 because binding fails
+public function update(Request $request, ViolationType $violationType) { ... }  // ❌
+```
+
+| Method         | Route                                              |
+|----------------|----------------------------------------------------|
+| `index`        | GET /violation-types                               |
+| `store`        | POST /violation-types                              |
+| `show`         | GET /violation-types/{violation_type}              |
+| `edit`         | GET /violation-types/{violation_type}/edit         |
+| `update`       | PATCH /violation-types/{violation_type}            |
+| `destroy`      | DELETE /violation-types/{violation_type}           |
+| `toggleActive` | POST /violation-types/{violation_type}/toggle-active|
+| `getActive`    | GET /violation-types/active                        |
+| `getStatistics`| GET /violation-types/statistics                    |
+
+### PaymentController
+
+**File:** `app/Http/Controllers/PaymentController.php`
+
+| Method            | Route                                   |
+|-------------------|-----------------------------------------|
+| `index`           | GET /payments                           |
+| `create`          | GET /payments/create                    |
+| `store`           | POST /payments                          |
+| `show`            | GET /payments/{payment}                 |
+| `edit`            | GET /payments/{payment}/edit            |
+| `update`          | PATCH /payments/{payment}               |
+| `destroy`         | DELETE /payments/{payment}              |
+| `generateReceipt` | GET /payments/{payment}/generate-receipt|
+
+---
+
+## 🐛 Bugs Fixed This Session
+
+### 1. ReflectionException — missing `use` imports
+**Error:** `Class "App\Http\Controllers\Violation" does not exist`
+**Fix:** Added to ViolationController.php:
+```php
+use App\Models\Violation;
+use App\Models\ViolationType;
+```
+
+### 2. 403 on ViolationType edit/update
+**Root Cause:** Route wildcard `{violation_type}` (snake_case) did not match controller parameter `$violationType` (camelCase) — Laravel's implicit model binding silently failed, triggering the wrong controller guard.
+**Fix:** Renamed all ViolationTypeController parameters from `$violationType` to `$violation_type`.
+
+### 3. ViolationTypeController had wrong methods
+**Root Cause:** `show()`, `edit()`, and `update()` methods from ViolationController were accidentally pasted into ViolationTypeController, causing the 403 error to reference violation edit guards even on violation-type routes.
+**Fix:** Rewrote ViolationTypeController with correct violation type methods only.
+
+### 4. ETicketService dependency in store()
+**Root Cause:** Old `store()` method called `$this->eTicketService->generateTicket()` but no service was injected.
+**Fix:** Removed the auto-generate call from `store()`. E-ticket generation is a separate admin action.
 
 ---
 
 ## 🔄 System Data Flow
 
 ```
-Officer → POST /violations           (status: recorded)
-       → POST /violations/{id}/submit (status: submitted)
-Admin  → POST /violations/{id}/generate-eticket (status: ticketed)
-LGU    → POST /payments              (eticket status: paid)
-       → Generate + Print receipt
-PNP    → Vehicle released on receipt
+Officer  → POST /violations              (status: recorded)
+         → POST /violations/{id}/submit  (status: submitted)
+Admin    → POST /violations/{id}/generate-eticket  (status: ticketed, eticket created)
+LGU      → POST /payments               (eticket status: paid, violation status: paid)
+         → GET  /payments/{id}/generate-receipt
+PNP      → Vehicle released on receipt confirmation
 ```
 
 ---
@@ -383,7 +398,7 @@ PNP    → Vehicle released on receipt
 ## 🧪 Testing Accounts
 
 | Role                | Username    | Password   |
-| ------------------- | ----------- | ---------- |
+|---------------------|-------------|------------|
 | PNP Traffic Officer | `officer1`  | `password` |
 | PNP Administrator   | `admin_pnp` | `password` |
 | LGU Treasurer       | `admin_lgu` | `password` |
@@ -393,32 +408,30 @@ PNP    → Vehicle released on receipt
 ## 📊 Progress Summary
 
 ```
-Database:          ✅ 100%
-Models:            ✅ 100%
-Controllers:       ✅  95%
-Routes:            ✅ 100%
-Auth Pages:        ✅ 100%  (Login, Register)
-Layout:            ✅ 100%  (AuthenticatedLayout + nav fix)
-Dashboards:        ✅ 100%  (PNP, LGU, Officer)
-Violation Pages:   🟡  50%  (Create ✅, Index ✅, Show 🔴, Edit 🔴)
-Payment Pages:     🔴   0%
-ETicket Pages:     🔴   0%
-Report/PDF Pages:  🔴   0%
+Database:           ✅ 100%
+Models:             ✅ 100%
+Controllers:        ✅  98%  (all core methods complete)
+Routes:             ✅ 100%
+Auth Pages:         ✅ 100%  (Login, LGU Login, Register)
+Layout:             ✅ 100%  (role-aware theming: navy PNP, emerald LGU)
+Dashboards:         ✅ 100%  (PNP, LGU, Officer)
+Violation Pages:    ✅ 100%  (Create, Index, Show, Edit — all done)
+ViolationType Pages:✅ 100%  (Index with View/Edit/Delete modals)
+Payment Pages:      🟡  50%  (Index ✅, Create 🔴)
+ETicket Pages:      🔴   0%
+Report/PDF Pages:   🔴   0%
 
-OVERALL:           🟢 78% COMPLETE
+OVERALL:            🟢 88% COMPLETE
 ```
 
 ---
 
 ## 🎯 Remaining Work (Priority Order)
 
-1. `Violations/Show.jsx` — detail view with photo, offense history, penalty
-2. `Violations/Edit.jsx` — pre-filled Create form
-3. `Payments/Index.jsx` — LGU payment list
-4. `Payments/Create.jsx` — record payment form
-5. `ETickets/Index.jsx` — e-ticket management
-6. `Reports/ViolationReport.jsx` — printable PDF (admin)
-7. `Reports/PaymentReceipt.jsx` — printable PDF receipt (treasurer)
+1. `Payments/Create.jsx` — record payment form with ticket search
+2. `ETickets/Index.jsx` — e-ticket management for PNP + LGU
+3. `Reports/ViolationReport.jsx` — printable PDF (admin)
+4. `Reports/PaymentReceipt.jsx` — printable PDF receipt (treasurer)
 
 ---
 
@@ -427,10 +440,11 @@ OVERALL:           🟢 78% COMPLETE
 ```
 resources/js/
 ├── Layouts/
-│   └── AuthenticatedLayout.jsx    ✅
+│   └── AuthenticatedLayout.jsx    ✅  (role-aware: navy PNP / emerald LGU)
 └── Pages/
     ├── Auth/
     │   ├── Login.jsx              ✅
+    │   ├── LGULogin.jsx           ✅  (emerald green theme)
     │   └── Register.jsx           ✅
     ├── Dashboard/
     │   ├── PNPDashboard.jsx       ✅
@@ -439,20 +453,32 @@ resources/js/
     ├── Violations/
     │   ├── Create.jsx             ✅
     │   ├── Index.jsx              ✅
-    │   ├── Show.jsx               🔴
-    │   └── Edit.jsx               🔴
+    │   ├── Show.jsx               ✅
+    │   └── Edit.jsx               ✅
+    ├── ViolationTypes/
+    │   └── Index.jsx              ✅
     ├── Payments/
-    │   ├── Index.jsx              🔴
+    │   ├── Index.jsx              ✅  (emerald green LGU theme)
     │   └── Create.jsx             🔴
     ├── ETickets/
     │   └── Index.jsx              🔴
     └── Reports/
         ├── ViolationReport.jsx    🔴
         └── PaymentReceipt.jsx     🔴
+
+app/Http/Controllers/
+    ├── ViolationController.php        ✅  (fully rewritten)
+    ├── ViolationTypeController.php    ✅  (param fix: $violation_type)
+    ├── PaymentController.php          ✅
+    ├── ETicketController.php          ✅
+    ├── OfficerController.php          ✅
+    ├── DashboardController.php        ✅
+    ├── AuthController.php             ✅
+    └── ProfileController.php         ✅
 ```
 
 ---
 
-**Last Updated:** Week 3 — Create + Index + Nav Fix Complete
-**Version:** 5.0
-**Status:** 🟢 78% Complete
+**Last Updated:** Week 3 — Show, Edit, ViolationTypes, Payments/Index, LGU Theme Complete
+**Version:** 6.0
+**Status:** 🟢 88% Complete

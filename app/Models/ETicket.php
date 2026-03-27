@@ -20,28 +20,34 @@ class ETicket extends Model
         'sent_via',
         'sent_date',
         'paid_date',
-        'payment_reference'
+        'payment_reference',
     ];
 
     protected $casts = [
-        'fine_amount' => 'decimal:2',
-        'due_date' => 'date',
+        'due_date'  => 'date',
         'sent_date' => 'datetime',
         'paid_date' => 'datetime',
+        'fine_amount' => 'decimal:2',
     ];
 
-    // Relationships
+    // =========================================================================
+    // RELATIONSHIPS
+    // =========================================================================
+
     public function violation()
     {
         return $this->belongsTo(Violation::class);
     }
 
-    public function payments()
-    {
-        return $this->hasMany(Payment::class);
-    }
+public function payments()
+{
+    return $this->hasMany(Payment::class, 'eticket_id');
+}
 
-    // Helper methods
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+
     public function isPaid()
     {
         return $this->status === 'paid';
@@ -49,6 +55,11 @@ class ETicket extends Model
 
     public function isOverdue()
     {
-        return $this->due_date < now() && $this->status !== 'paid';
+        return $this->status !== 'paid' && $this->due_date < now();
+    }
+
+    public function getTotalPaid()
+    {
+        return $this->payments()->sum('amount_paid');
     }
 }

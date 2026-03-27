@@ -52,6 +52,7 @@ class DashboardController extends Controller
         $topOfficers = \App\Models\Officer::withCount(['violations' => function ($q) use ($startDate, $endDate) {
             $q->whereBetween('violation_date', [$startDate, $endDate]);
         }])
+            ->where('role', 'officer')
             ->orderByDesc('violations_count')
             ->take(5)
             ->get()

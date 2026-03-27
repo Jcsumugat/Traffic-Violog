@@ -1,4 +1,5 @@
 @echo off
+color 0A
 REM ============================================================================
 REM Traffic Violog System - Start All Development Servers
 REM ============================================================================
@@ -33,7 +34,7 @@ timeout /t 3
 
 REM Start MySQL via XAMPP
 echo Starting MySQL...
-start "" "C:\xampp\mysql\bin\mysqld.exe" --defaults-file="C:\xampp\mysql\bin\my.ini"
+start "" "C:\xampp\mysql\bin\mysqld.exe"
 timeout /t 3
 
 REM Start Laravel development server in a new window
