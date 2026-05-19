@@ -14,32 +14,31 @@ class PaymentController extends Controller
      */
     public function index(Request $request)
     {
-        // Authorization: Only LGU Admin can view all payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
         $payments = Payment::with(['eticket.violation', 'receivedBy'])
-            ->when($request->status, function($q) use ($request) {
+            ->when($request->status, function ($q) use ($request) {
                 if ($request->status === 'paid') {
-                    $q->whereHas('eticket', function($subQ) {
+                    $q->whereHas('eticket', function ($subQ) {
                         $subQ->where('status', 'paid');
                     });
                 }
             })
-            ->when($request->payment_method, function($q) use ($request) {
+            ->when($request->payment_method, function ($q) use ($request) {
                 $q->where('payment_method', $request->payment_method);
             })
-            ->when($request->date_from, function($q) use ($request) {
+            ->when($request->date_from, function ($q) use ($request) {
                 $q->whereDate('payment_date', '>=', $request->date_from);
             })
-            ->when($request->date_to, function($q) use ($request) {
+            ->when($request->date_to, function ($q) use ($request) {
                 $q->whereDate('payment_date', '<=', $request->date_to);
             })
-            ->when($request->search, function($q) use ($request) {
-                $q->whereHas('eticket', function($subQ) use ($request) {
+            ->when($request->search, function ($q) use ($request) {
+                $q->whereHas('eticket', function ($subQ) use ($request) {
                     $subQ->where('violator_name', 'LIKE', "%{$request->search}%")
-                         ->orWhere('ticket_number', 'LIKE', "%{$request->search}%");
+                        ->orWhere('ticket_number', 'LIKE', "%{$request->search}%");
                 });
             })
             ->orderBy('payment_date', 'desc')
@@ -47,13 +46,13 @@ class PaymentController extends Controller
 
         return inertia('Payments/Index', [
             'payments' => $payments,
-            'filters' => [
-                'status' => $request->status,
+            'filters'  => [
+                'status'         => $request->status,
                 'payment_method' => $request->payment_method,
-                'date_from' => $request->date_from,
-                'date_to' => $request->date_to,
-                'search' => $request->search,
-            ]
+                'date_from'      => $request->date_from,
+                'date_to'        => $request->date_to,
+                'search'         => $request->search,
+            ],
         ]);
     }
 
@@ -62,25 +61,24 @@ class PaymentController extends Controller
      */
     public function create(Request $request)
     {
-        // Authorization: Only LGU Admin can record payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
-        // Get unpaid e-tickets for selection
         $eticketId = $request->query('eticket_id');
-        $eticket = null;
+        $eticket   = null;
 
         if ($eticketId) {
-            $eticket = ETicket::with('violation')
+            $eticket = ETicket::with('violation.violationType')
                 ->where('id', $eticketId)
                 ->where('status', '!=', 'paid')
                 ->firstOrFail();
         }
 
         return inertia('Payments/Create', [
-            'eticket' => $eticket,
-            'payment_methods' => ['cash']
+            'eticket'         => $eticket,
+            'payment_methods' => ['cash'],
+            'receipt'         => null,
         ]);
     }
 
@@ -89,66 +87,84 @@ class PaymentController extends Controller
      */
     public function store(Request $request)
     {
-        // Authorization: Only LGU Admin can record payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
         $validated = $request->validate([
-            'eticket_id' => 'required|exists:etickets,id',
-            'amount_paid' => 'required|numeric|min:0.01',
-           'payment_method' => 'required|in:cash',
-            'payment_date' => 'required|date',
+            'eticket_id'       => 'required|exists:etickets,id',
+            'amount_paid'      => 'required|numeric|min:0.01',
+            'payment_method'   => 'required|in:cash',
+            'payment_date'     => 'required|date',
             'reference_number' => 'nullable|string|max:100',
-            'notes' => 'nullable|string|max:500',
+            'notes'            => 'nullable|string|max:500',
         ]);
 
-        // Get e-ticket and verify it exists and is not already fully paid
-        $eticket = ETicket::findOrFail($validated['eticket_id']);
+        // Eager-load violation and its type so receipt fields are fully populated
+        $eticket = ETicket::with('violation.violationType')
+            ->findOrFail($validated['eticket_id']);
 
         if ($eticket->status === 'paid') {
             return back()->withErrors(['eticket_id' => 'This ticket is already paid']);
         }
 
-        // Create payment record
         $payment = Payment::create([
-            'eticket_id' => $validated['eticket_id'],
-            'amount_paid' => $validated['amount_paid'],
-            'payment_method' => $validated['payment_method'],
-            'payment_date' => $validated['payment_date'],
-            'received_by' => auth()->id(),
+            'eticket_id'       => $validated['eticket_id'],
+            'amount_paid'      => $validated['amount_paid'],
+            'payment_method'   => $validated['payment_method'],
+            'payment_date'     => $validated['payment_date'],
+            'received_by'      => auth()->id(),
             'reference_number' => $validated['reference_number'],
-            'notes' => $validated['notes'],
+            'notes'            => $validated['notes'],
         ]);
 
-        // Update e-ticket status if fully paid
         if ($validated['amount_paid'] >= $eticket->fine_amount) {
             $eticket->update([
-                'status' => 'paid',
-                'paid_date' => $validated['payment_date']
+                'status'    => 'paid',
+                'paid_date' => $validated['payment_date'],
             ]);
-            
-            // Also update violation status to paid
+
             if ($eticket->violation) {
                 $eticket->violation->updateStatus('paid');
             }
         }
 
-        return redirect('/payments')->with('success', 'Payment recorded successfully');
+        return inertia('Payments/Create', [
+            'eticket'         => null,
+            'payment_methods' => ['cash'],
+            'receipt'         => [
+                'or_number'      => $payment->reference_number,
+                'amount_paid'    => $payment->amount_paid,
+                'payment_date'   => $payment->payment_date,
+                'payment_method' => 'Cash (Walk-in)',
+                'ticket_number'  => $eticket->ticket_number,
+                'violator_name'  => $eticket->violator_name,
+                'violation_name' => $eticket->violation?->violationType?->name,
+                'vehicle_plate'  => $eticket->violation?->vehicle_plate,
+                'fine_amount'    => $eticket->fine_amount,
+                'violation_date' => $eticket->violation?->violation_date,
+            ],
+        ]);
     }
 
     /**
      * Show payment details
+     * Loads violationType so the receipt modal on this page has all data.
+     * Passes receipt_number so the frontend can display it.
      */
     public function show(Payment $payment)
     {
-        // Authorization: Only LGU Admin can view payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
+        $payment->load(['eticket.violation.violationType', 'receivedBy']);
+
+        $receiptNumber = 'RCP-' . date('Y') . '-' . str_pad($payment->id, 6, '0', STR_PAD_LEFT);
+
         return inertia('Payments/Show', [
-            'payment' => $payment->load(['eticket.violation', 'receivedBy'])
+            'payment'        => $payment,
+            'receipt_number' => $receiptNumber,
         ]);
     }
 
@@ -157,14 +173,13 @@ class PaymentController extends Controller
      */
     public function edit(Payment $payment)
     {
-        // Authorization: Only LGU Admin can edit payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
         return inertia('Payments/Edit', [
-            'payment' => $payment,
-            'payment_methods' => ['cash', 'check', 'online', 'bank_transfer']
+            'payment'         => $payment,
+            'payment_methods' => ['cash', 'check', 'online', 'bank_transfer'],
         ]);
     }
 
@@ -173,17 +188,16 @@ class PaymentController extends Controller
      */
     public function update(Request $request, Payment $payment)
     {
-        // Authorization: Only LGU Admin can update payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
         $validated = $request->validate([
-            'amount_paid' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|in:cash,check,online,bank_transfer',
-            'payment_date' => 'required|date',
+            'amount_paid'      => 'required|numeric|min:0.01',
+            'payment_method'   => 'required|in:cash,check,online,bank_transfer',
+            'payment_date'     => 'required|date',
             'reference_number' => 'nullable|string|max:100',
-            'notes' => 'nullable|string|max:500',
+            'notes'            => 'nullable|string|max:500',
         ]);
 
         $payment->update($validated);
@@ -196,14 +210,12 @@ class PaymentController extends Controller
      */
     public function destroy(Payment $payment)
     {
-        // Authorization: Only LGU Admin can delete payments
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
         $eticket = $payment->eticket;
 
-        // Reset e-ticket status if this was the only payment
         if ($eticket->payments()->count() === 1) {
             $eticket->update(['status' => 'overdue']);
         }
@@ -214,24 +226,18 @@ class PaymentController extends Controller
     }
 
     /**
-     * Generate payment receipt (PDF)
+     * generateReceipt is no longer needed as a separate page —
+     * the receipt modal is now embedded in PaymentsShow.
+     * Kept here for backwards compatibility if the route is still registered.
      */
     public function generateReceipt(Payment $payment)
     {
-        // Authorization: Only LGU Admin can generate receipts
         if (auth()->user()->role !== 'lgu_admin') {
             abort(403, 'Unauthorized access');
         }
 
-        $payment->load(['eticket.violation', 'receivedBy']);
-
-        $receiptNumber = 'RCP-' . date('Y') . '-' . str_pad($payment->id, 6, '0', STR_PAD_LEFT);
-
-        return inertia('Payments/Receipt', [
-            'payment' => $payment,
-            'receipt_number' => $receiptNumber,
-            'issued_date' => now()->format('Y-m-d'),
-        ]);
+        // Redirect to the show page which now has the receipt modal built in
+        return redirect()->route('payments.show', $payment->id);
     }
 
     /**
@@ -240,7 +246,7 @@ class PaymentController extends Controller
     public function getStatistics(Request $request)
     {
         $startDate = $request->date_from ?? now()->subMonth();
-        $endDate = $request->date_to ?? now();
+        $endDate   = $request->date_to   ?? now();
 
         $totalCollected = Payment::whereBetween('payment_date', [$startDate, $endDate])
             ->sum('amount_paid');
@@ -258,8 +264,27 @@ class PaymentController extends Controller
 
         return response()->json([
             'total_collected' => $totalCollected,
-            'by_method' => $paymentsByMethod,
-            'daily_trends' => $dailyPayments,
+            'by_method'       => $paymentsByMethod,
+            'daily_trends'    => $dailyPayments,
+        ]);
+    }
+
+    /**
+     * Render the print-optimized receipt page.
+     */
+    public function receipt(Payment $payment)
+    {
+        if (auth()->user()->role !== 'lgu_admin') {
+            abort(403, 'Unauthorized access');
+        }
+
+        $payment->load(['eticket.violation.violationType', 'receivedBy']);
+
+        $receiptNumber = 'RCP-' . date('Y') . '-' . str_pad($payment->id, 6, '0', STR_PAD_LEFT);
+
+        return inertia('Payments/Receipt', [
+            'payment'        => $payment,
+            'receipt_number' => $receiptNumber,
         ]);
     }
 }

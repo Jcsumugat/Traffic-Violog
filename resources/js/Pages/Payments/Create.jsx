@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, useForm, router } from "@inertiajs/react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 
 const formatMoney = (v) =>
@@ -8,7 +8,9 @@ const formatMoney = (v) =>
 const formatDate = (d) => {
     if (!d) return "—";
     return new Date(d).toLocaleDateString("en-PH", {
-        month: "short", day: "numeric", year: "numeric",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
     });
 };
 
@@ -20,14 +22,15 @@ const STATUS_COLORS = {
     dismissed: { color: "#6b7280", bg: "#f9fafb" },
 };
 
-export default function PaymentsCreate({ eticket: preloadedEticket }) {
+export default function PaymentsCreate({ eticket: preloadedEticket, receipt: initialReceipt }) {
     const [search, setSearch]               = useState(preloadedEticket?.ticket_number || "");
     const [results, setResults]             = useState([]);
     const [searching, setSearching]         = useState(false);
     const [dropdownOpen, setDropdownOpen]   = useState(false);
     const [selectedEticket, setSelectedEticket] = useState(preloadedEticket || null);
-    const dropdownRef = useRef(null);
-    const searchTimer = useRef(null);
+    const [receiptData, setReceiptData]     = useState(initialReceipt || null);
+    const dropdownRef  = useRef(null);
+    const searchTimer  = useRef(null);
 
     const { data, setData, post, processing, errors } = useForm({
         eticket_id:       preloadedEticket?.id || "",
@@ -55,6 +58,13 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
         return () => document.removeEventListener("mousedown", handler);
     }, []);
 
+    // Sync receipt prop when Inertia re-renders after POST
+    useEffect(() => {
+        if (initialReceipt) {
+            setReceiptData(initialReceipt);
+        }
+    }, [initialReceipt]);
+
     // Debounced search
     useEffect(() => {
         if (selectedEticket) return;
@@ -63,8 +73,8 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
         searchTimer.current = setTimeout(() => {
             setSearching(true);
             fetch(`/etickets/search?q=${encodeURIComponent(search)}`)
-                .then(r => r.json())
-                .then(d => { setResults(d); setDropdownOpen(true); setSearching(false); })
+                .then((r) => r.json())
+                .then((d) => { setResults(d); setDropdownOpen(true); setSearching(false); })
                 .catch(() => setSearching(false));
         }, 300);
     }, [search, selectedEticket]);
@@ -73,14 +83,14 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
         setSelectedEticket(et);
         setSearch(et.ticket_number);
         setDropdownOpen(false);
-        setData(prev => ({ ...prev, eticket_id: et.id, amount_paid: et.fine_amount }));
+        setData((prev) => ({ ...prev, eticket_id: et.id, amount_paid: et.fine_amount }));
     };
 
     const clearSelection = () => {
         setSelectedEticket(null);
         setSearch("");
         setResults([]);
-        setData(prev => ({ ...prev, eticket_id: "", amount_paid: "" }));
+        setData((prev) => ({ ...prev, eticket_id: "", amount_paid: "" }));
     };
 
     const handleSubmit = (e) => {
@@ -133,72 +143,59 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                     </Link>
                 </div>
 
-                <div style={{
-                    display: "grid", gridTemplateColumns: "1fr 340px",
-                    gap: 20, alignItems: "start",
-                }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 20, alignItems: "start" }}>
 
                     {/* ── Left: Form ── */}
                     <form onSubmit={handleSubmit}>
                         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
                             {/* ── E-Ticket Lookup ── */}
-                            <div style={{
-                                background: "#fff", border: "1px solid #e5e7eb",
-                                borderRadius: 12, padding: "20px",
-                            }}>
-                                <div style={{
-                                    fontSize: 14, fontWeight: 700, color: "#111827",
-                                    marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9",
-                                }}>
+                            <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "20px" }}>
+                                <div style={{ fontSize: 14, fontWeight: 700, color: "#111827", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9" }}>
                                     🎫 E-Ticket Lookup
                                 </div>
 
-                                {/* Search box */}
                                 <div style={{ marginBottom: selectedEticket ? 16 : 0 }}>
                                     <label style={labelStyle}>Search by Ticket No. or Violator Name</label>
                                     <div style={{ position: "relative" }} ref={dropdownRef}>
                                         <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-                                                stroke="#9ca3af" strokeWidth="2"
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2"
                                                 style={{ position: "absolute", left: 12, pointerEvents: "none", flexShrink: 0 }}>
-                                                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                                <circle cx="11" cy="11" r="8" />
+                                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
                                             </svg>
                                             <input
                                                 type="text"
                                                 placeholder="e.g. TKT-2026-000001 or Juan dela Cruz…"
                                                 value={search}
-                                                onChange={e => {
+                                                onChange={(e) => {
                                                     if (selectedEticket) clearSelection();
                                                     setSearch(e.target.value);
                                                 }}
                                                 style={{
                                                     ...inputStyle(!!errors.eticket_id),
                                                     paddingLeft: 36,
-                                                    paddingRight: (selectedEticket || searching) ? 36 : 14,
+                                                    paddingRight: selectedEticket || searching ? 36 : 14,
                                                 }}
                                                 autoComplete="off"
                                             />
                                             {searching && (
                                                 <span style={{
-                                                    position: "absolute", right: 12,
-                                                    width: 14, height: 14,
-                                                    border: "2px solid #e5e7eb",
-                                                    borderTopColor: "#2e7ed6", borderRadius: "50%",
-                                                    animation: "spin 0.6s linear infinite",
+                                                    position: "absolute", right: 12, width: 14, height: 14,
+                                                    border: "2px solid #e5e7eb", borderTopColor: "#2e7ed6",
+                                                    borderRadius: "50%", animation: "spin 0.6s linear infinite",
                                                     display: "inline-block",
                                                 }} />
                                             )}
                                             {selectedEticket && !searching && (
                                                 <button type="button" onClick={clearSelection} style={{
-                                                    position: "absolute", right: 10,
-                                                    background: "none", border: "none",
-                                                    color: "#9ca3af", cursor: "pointer",
+                                                    position: "absolute", right: 10, background: "none",
+                                                    border: "none", color: "#9ca3af", cursor: "pointer",
                                                     padding: 2, display: "flex", alignItems: "center",
                                                 }}>
                                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                                        <line x1="18" y1="6" x2="6" y2="18"/>
-                                                        <line x1="6" y1="6" x2="18" y2="18"/>
+                                                        <line x1="18" y1="6" x2="6" y2="18" />
+                                                        <line x1="6" y1="6" x2="18" y2="18" />
                                                     </svg>
                                                 </button>
                                             )}
@@ -207,11 +204,9 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                         {/* Dropdown */}
                                         {dropdownOpen && (
                                             <div style={{
-                                                position: "absolute", top: "calc(100% + 4px)",
-                                                left: 0, right: 0, background: "#fff",
-                                                border: "1px solid #e5e7eb", borderRadius: 10,
-                                                boxShadow: "0 8px 24px rgba(0,0,0,0.1)",
-                                                zIndex: 200, maxHeight: 300, overflowY: "auto",
+                                                position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+                                                background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10,
+                                                boxShadow: "0 8px 24px rgba(0,0,0,0.1)", zIndex: 200, maxHeight: 300, overflowY: "auto",
                                             }}>
                                                 {results.length === 0 ? (
                                                     <div style={{ padding: 16, textAlign: "center", fontSize: 13, color: "#9ca3af" }}>
@@ -220,20 +215,17 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                                 ) : results.map((et, i) => {
                                                     const sc = STATUS_COLORS[et.status] || STATUS_COLORS.dismissed;
                                                     return (
-                                                        <button
-                                                            key={et.id} type="button"
-                                                            onClick={() => selectEticket(et)}
+                                                        <button key={et.id} type="button" onClick={() => selectEticket(et)}
                                                             style={{
                                                                 display: "flex", justifyContent: "space-between",
                                                                 alignItems: "flex-start", width: "100%",
                                                                 padding: "12px 14px", background: "#fff", border: "none",
                                                                 borderBottom: i < results.length - 1 ? "1px solid #f3f4f6" : "none",
                                                                 cursor: "pointer", textAlign: "left",
-                                                                fontFamily: "Inter, sans-serif", gap: 12,
-                                                                transition: "background 0.1s ease",
+                                                                fontFamily: "Inter, sans-serif", gap: 12, transition: "background 0.1s ease",
                                                             }}
-                                                            onMouseEnter={e => e.currentTarget.style.background = "#f9fafb"}
-                                                            onMouseLeave={e => e.currentTarget.style.background = "#fff"}
+                                                            onMouseEnter={(e) => (e.currentTarget.style.background = "#f9fafb")}
+                                                            onMouseLeave={(e) => (e.currentTarget.style.background = "#fff")}
                                                         >
                                                             <div style={{ flex: 1 }}>
                                                                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
@@ -248,22 +240,14 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                                                         {et.status}
                                                                     </span>
                                                                 </div>
-                                                                <div style={{ fontSize: 13, fontWeight: 500, color: "#374151" }}>
-                                                                    {et.violator_name}
-                                                                </div>
+                                                                <div style={{ fontSize: 13, fontWeight: 500, color: "#374151" }}>{et.violator_name}</div>
                                                                 {et.violator_phone && (
-                                                                    <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>
-                                                                        {et.violator_phone}
-                                                                    </div>
+                                                                    <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>{et.violator_phone}</div>
                                                                 )}
                                                             </div>
                                                             <div style={{ textAlign: "right", flexShrink: 0 }}>
-                                                                <div style={{ fontSize: 13, fontWeight: 700, color: "#15803d" }}>
-                                                                    {formatMoney(et.fine_amount)}
-                                                                </div>
-                                                                <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 3 }}>
-                                                                    Due: {formatDate(et.due_date)}
-                                                                </div>
+                                                                <div style={{ fontSize: 13, fontWeight: 700, color: "#15803d" }}>{formatMoney(et.fine_amount)}</div>
+                                                                <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 3 }}>Due: {formatDate(et.due_date)}</div>
                                                             </div>
                                                         </button>
                                                     );
@@ -286,14 +270,8 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                     const sc = STATUS_COLORS[selectedEticket.status] || STATUS_COLORS.dismissed;
                                     const isEticketOverdue = new Date(selectedEticket.due_date) < new Date();
                                     return (
-                                        <div style={{
-                                            background: "#f0f9ff", border: "1px solid #bae6fd",
-                                            borderRadius: 10, padding: "14px 16px",
-                                        }}>
-                                            <div style={{
-                                                display: "flex", justifyContent: "space-between",
-                                                alignItems: "flex-start", marginBottom: 12,
-                                            }}>
+                                        <div style={{ background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 10, padding: "14px 16px" }}>
+                                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
                                                 <div>
                                                     <div style={{ fontSize: 15, fontWeight: 700, color: "#111827", fontFamily: "monospace" }}>
                                                         {selectedEticket.ticket_number}
@@ -312,36 +290,18 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                                     {selectedEticket.status}
                                                 </span>
                                             </div>
-
-                                            <div style={{
-                                                display: "grid",
-                                                gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-                                                gap: "8px 16px",
-                                            }}>
+                                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "8px 16px" }}>
                                                 {[
-                                                    { label: "Violator",   value: selectedEticket.violator_name },
-                                                    selectedEticket.violator_email  && { label: "Email",    value: selectedEticket.violator_email },
-                                                    selectedEticket.violator_phone  && { label: "Phone",    value: selectedEticket.violator_phone },
-                                                    selectedEticket.violation?.vehicle_plate && {
-                                                        label: "Plate No.", value: selectedEticket.violation.vehicle_plate, mono: true,
-                                                    },
-                                                    selectedEticket.violation?.vehicle_type && {
-                                                        label: "Vehicle",   value: selectedEticket.violation.vehicle_type,
-                                                    },
-                                                    {
-                                                        label: "Due Date",  value: formatDate(selectedEticket.due_date),
-                                                        danger: isEticketOverdue,
-                                                    },
-                                                    {
-                                                        label: "Fine Amount", value: formatMoney(selectedEticket.fine_amount),
-                                                        green: true,
-                                                    },
+                                                    { label: "Violator",    value: selectedEticket.violator_name },
+                                                    selectedEticket.violator_email && { label: "Email",   value: selectedEticket.violator_email },
+                                                    selectedEticket.violator_phone && { label: "Phone",   value: selectedEticket.violator_phone },
+                                                    selectedEticket.violation?.vehicle_plate && { label: "Plate No.", value: selectedEticket.violation.vehicle_plate, mono: true },
+                                                    selectedEticket.violation?.vehicle_type  && { label: "Vehicle",   value: selectedEticket.violation.vehicle_type },
+                                                    { label: "Due Date",    value: formatDate(selectedEticket.due_date), danger: isEticketOverdue },
+                                                    { label: "Fine Amount", value: formatMoney(selectedEticket.fine_amount), green: true },
                                                 ].filter(Boolean).map(({ label, value, mono, danger, green }) => (
                                                     <div key={label}>
-                                                        <div style={{
-                                                            fontSize: 11, color: "#6b7280", fontWeight: 600,
-                                                            textTransform: "uppercase", letterSpacing: ".5px",
-                                                        }}>
+                                                        <div style={{ fontSize: 11, color: "#6b7280", fontWeight: 600, textTransform: "uppercase", letterSpacing: ".5px" }}>
                                                             {label}
                                                         </div>
                                                         <div style={{
@@ -366,25 +326,16 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                 display: "flex", alignItems: "center", gap: 14,
                             }}>
                                 <div>
-                                    <div style={{ fontSize: 14, fontWeight: 700, color: "#15803d" }}>
-                                        Cash Payment Only
-                                    </div>
+                                    <div style={{ fontSize: 14, fontWeight: 700, color: "#15803d" }}>Cash Payment Only</div>
                                     <div style={{ fontSize: 12, color: "#6b7280", marginTop: 2, lineHeight: 1.5 }}>
                                         This office only accepts walk-in cash payments. Please ensure the exact amount is collected before recording.
                                     </div>
                                 </div>
-                                <input type="hidden" value="cash" />
                             </div>
 
                             {/* ── Amount & Date ── */}
-                            <div style={{
-                                background: "#fff", border: "1px solid #e5e7eb",
-                                borderRadius: 12, padding: "20px",
-                            }}>
-                                <div style={{
-                                    fontSize: 14, fontWeight: 700, color: "#111827",
-                                    marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9",
-                                }}>
+                            <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "20px" }}>
+                                <div style={{ fontSize: 14, fontWeight: 700, color: "#111827", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9" }}>
                                     Payment Details
                                 </div>
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
@@ -393,7 +344,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                         <input
                                             type="number" min="0.01" step="0.01"
                                             value={data.amount_paid}
-                                            onChange={e => setData("amount_paid", e.target.value)}
+                                            onChange={(e) => setData("amount_paid", e.target.value)}
                                             placeholder="0.00"
                                             style={inputStyle(!!errors.amount_paid)}
                                             required
@@ -416,7 +367,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                         <label style={labelStyle}>Payment Date</label>
                                         <input
                                             type="date" value={data.payment_date}
-                                            onChange={e => setData("payment_date", e.target.value)}
+                                            onChange={(e) => setData("payment_date", e.target.value)}
                                             style={inputStyle(!!errors.payment_date)}
                                             required
                                         />
@@ -428,14 +379,8 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                             </div>
 
                             {/* ── Reference & Notes ── */}
-                            <div style={{
-                                background: "#fff", border: "1px solid #e5e7eb",
-                                borderRadius: 12, padding: "20px",
-                            }}>
-                                <div style={{
-                                    fontSize: 14, fontWeight: 700, color: "#111827",
-                                    marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9",
-                                }}>
+                            <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "20px" }}>
+                                <div style={{ fontSize: 14, fontWeight: 700, color: "#111827", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9" }}>
                                     Additional Info
                                 </div>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -446,7 +391,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                         </label>
                                         <input
                                             type="text" value={data.reference_number}
-                                            onChange={e => setData("reference_number", e.target.value)}
+                                            onChange={(e) => setData("reference_number", e.target.value)}
                                             placeholder="e.g. OR-2026-001234"
                                             style={inputStyle(false)}
                                         />
@@ -458,7 +403,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                         </label>
                                         <textarea
                                             value={data.notes}
-                                            onChange={e => setData("notes", e.target.value)}
+                                            onChange={(e) => setData("notes", e.target.value)}
                                             placeholder="Any additional notes about this payment..."
                                             rows={3}
                                             style={{ ...inputStyle(false), resize: "vertical", minHeight: 80 }}
@@ -483,9 +428,9 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                     disabled={processing || !data.eticket_id}
                                     style={{
                                         padding: "10px 24px", borderRadius: 8, border: "none",
-                                        background: (processing || !data.eticket_id) ? "#93c5fd" : "#1d64c8",
+                                        background: processing || !data.eticket_id ? "#93c5fd" : "#1d64c8",
                                         color: "#fff", fontSize: 14, fontWeight: 700,
-                                        cursor: (processing || !data.eticket_id) ? "not-allowed" : "pointer",
+                                        cursor: processing || !data.eticket_id ? "not-allowed" : "pointer",
                                         display: "inline-flex", alignItems: "center", gap: 8,
                                         fontFamily: "Inter, sans-serif", transition: "background 0.15s ease",
                                     }}
@@ -513,15 +458,8 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                             borderRadius: 12, overflow: "hidden",
                             boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
                         }}>
-                            <div style={{
-                                background: "linear-gradient(135deg, #0a2d6e, #1554a0)",
-                                padding: "16px 20px",
-                            }}>
-                                <div style={{
-                                    fontSize: 12, fontWeight: 600,
-                                    color: "rgba(255,255,255,0.6)",
-                                    textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 4,
-                                }}>
+                            <div style={{ background: "linear-gradient(135deg, #0a2d6e, #1554a0)", padding: "16px 20px" }}>
+                                <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,0.6)", textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 4 }}>
                                     Payment Summary
                                 </div>
                                 <div style={{ fontSize: 28, fontWeight: 700, color: "#fff" }}>
@@ -537,8 +475,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                 ].map(({ label, value }) => (
                                     <div key={label} style={{
                                         display: "flex", justifyContent: "space-between",
-                                        alignItems: "center", padding: "9px 0",
-                                        borderBottom: "1px solid #f1f5f9",
+                                        alignItems: "center", padding: "9px 0", borderBottom: "1px solid #f1f5f9",
                                     }}>
                                         <span style={{ fontSize: 12, color: "#6b7280", fontWeight: 600, textTransform: "uppercase", letterSpacing: ".5px" }}>{label}</span>
                                         <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{value}</span>
@@ -547,10 +484,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
 
                                 {eticket && (
                                     <div style={{ marginTop: 14 }}>
-                                        <div style={{
-                                            fontSize: 12, color: "#6b7280", fontWeight: 600,
-                                            textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 8,
-                                        }}>
+                                        <div style={{ fontSize: 12, color: "#6b7280", fontWeight: 600, textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 8 }}>
                                             Fine Breakdown
                                         </div>
                                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
@@ -563,22 +497,15 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                         </div>
                                         {amountPaying > 0 && (
                                             <div style={{
-                                                display: "flex", justifyContent: "space-between",
-                                                alignItems: "center", padding: "8px 12px",
-                                                borderRadius: 8, marginTop: 6,
+                                                display: "flex", justifyContent: "space-between", alignItems: "center",
+                                                padding: "8px 12px", borderRadius: 8, marginTop: 6,
                                                 background: isOverpaying ? "#fef3c7" : isFullyPaid ? "#f0fdf4" : "#f9fafb",
                                             }}>
                                                 <span style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>
                                                     {isOverpaying ? "Overpayment" : isFullyPaid ? "✅ Fully Paid" : "Remaining"}
                                                 </span>
-                                                <span style={{
-                                                    fontSize: 13, fontWeight: 700,
-                                                    color: isOverpaying ? "#d97706" : isFullyPaid ? "#15803d" : "#dc2626",
-                                                }}>
-                                                    {isOverpaying
-                                                        ? formatMoney(amountPaying - fineAmount)
-                                                        : formatMoney(remaining)
-                                                    }
+                                                <span style={{ fontSize: 13, fontWeight: 700, color: isOverpaying ? "#d97706" : isFullyPaid ? "#15803d" : "#dc2626" }}>
+                                                    {isOverpaying ? formatMoney(amountPaying - fineAmount) : formatMoney(remaining)}
                                                 </span>
                                             </div>
                                         )}
@@ -586,9 +513,8 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                 )}
 
                                 <div style={{
-                                    marginTop: 16, padding: "10px 12px",
-                                    background: "#f8fafc", borderRadius: 8,
-                                    border: "1px solid #e2e8f0",
+                                    marginTop: 16, padding: "10px 12px", background: "#f8fafc",
+                                    borderRadius: 8, border: "1px solid #e2e8f0",
                                     fontSize: 12, color: "#6b7280", lineHeight: 1.6,
                                 }}>
                                     ℹ️ The e-ticket will be marked as <strong>Paid</strong> automatically when the amount paid meets or exceeds the fine amount.
@@ -600,6 +526,108 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                 </div>
             </div>
 
+            {/* ── Receipt Modal ── */}
+            {receiptData && (
+                <div style={{
+                    position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    zIndex: 1000, padding: "20px",
+                }}>
+                    <div id="payment-receipt" style={{
+                        background: "#fff", borderRadius: 14, width: 380,
+                        maxHeight: "90vh", overflowY: "auto",
+                        padding: "28px 28px 24px", fontFamily: "Inter, sans-serif",
+                        boxShadow: "0 24px 64px rgba(0,0,0,0.22)",
+                    }}>
+                        {/* Receipt Header */}
+                        <div style={{ textAlign: "center", borderBottom: "1px dashed #e5e7eb", paddingBottom: 16, marginBottom: 16 }}>
+                            <p style={{ fontSize: 10, color: "#6b7280", margin: "0 0 1px", textTransform: "uppercase", letterSpacing: ".1em" }}>
+                                Republic of the Philippines
+                            </p>
+                            <p style={{ fontSize: 10, color: "#6b7280", margin: "0 0 10px", textTransform: "uppercase", letterSpacing: ".1em" }}>
+                                Traffic Enforcement Unit
+                            </p>
+                            <h2 style={{ fontSize: 20, fontWeight: 700, color: "#111827", margin: "0 0 2px" }}>Official Receipt</h2>
+                            <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>Payment Confirmation</p>
+                        </div>
+
+                        {/* Amount */}
+                        <div style={{ textAlign: "center", padding: "12px 0 16px", borderBottom: "1px dashed #e5e7eb", marginBottom: 16 }}>
+                            <div style={{ fontSize: 11, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".06em" }}>Amount Paid</div>
+                            <div style={{ fontSize: 34, fontWeight: 700, color: "#15803d", marginTop: 4 }}>
+                                {formatMoney(receiptData.amount_paid)}
+                            </div>
+                        </div>
+
+                        {/* ── Payment info rows ── */}
+                        {[
+                            { label: "OR Number",     value: receiptData.or_number || "—", mono: true },
+                            { label: "Payment Date",  value: formatDate(receiptData.payment_date) },
+                            { label: "Method",        value: receiptData.payment_method },
+                        ].map(({ label, value, mono }) => (
+                            <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", fontSize: 13 }}>
+                                <span style={{ color: "#6b7280" }}>{label}</span>
+                                <span style={{ fontWeight: 600, fontFamily: mono ? "monospace" : "inherit" }}>{value}</span>
+                            </div>
+                        ))}
+
+                        <hr style={{ border: "none", borderTop: "1px dashed #e5e7eb", margin: "12px 0" }} />
+
+                        {/* ── Ticket / violation info rows ── */}
+                        {[
+                            { label: "Ticket No.",     value: receiptData.ticket_number  || "—", mono: true },
+                            { label: "Violator",       value: receiptData.violator_name  || "—" },
+                            // Violation name now populated from eager-loaded violationType
+                            { label: "Violation",      value: receiptData.violation_name || "—" },
+                            // Offense date shown separately from payment date
+                            { label: "Offense Date",   value: formatDate(receiptData.violation_date) },
+                            { label: "Plate No.",      value: receiptData.vehicle_plate  || "—", mono: true },
+                            { label: "Fine Amount",    value: formatMoney(receiptData.fine_amount) },
+                        ].map(({ label, value, mono }) => (
+                            <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", fontSize: 13 }}>
+                                <span style={{ color: "#6b7280" }}>{label}</span>
+                                <span style={{ fontWeight: 600, fontFamily: mono ? "monospace" : "inherit", textAlign: "right", maxWidth: "60%" }}>{value}</span>
+                            </div>
+                        ))}
+
+                        {/* Paid badge */}
+                        <div style={{ textAlign: "center", marginTop: 16, paddingTop: 16, borderTop: "1px dashed #e5e7eb" }}>
+                            <span style={{
+                                background: "#f0fdf4", color: "#15803d", border: "1px solid #86efac",
+                                borderRadius: 20, padding: "5px 22px", fontSize: 12, fontWeight: 700, letterSpacing: ".1em",
+                            }}>
+                                PAID
+                            </span>
+                        </div>
+
+                        {/* Footer note */}
+                        <p style={{ textAlign: "center", fontSize: 11, color: "#9ca3af", lineHeight: 1.7, margin: "12px 0 16px" }}>
+                            This is an official receipt issued by the<br />
+                            PNP–LGU Traffic Enforcement System.<br />
+                            Keep this receipt for your records.
+                        </p>
+
+                        {/* Action buttons */}
+                        <button onClick={() => window.print()} style={{
+                            width: "100%", padding: "10px", borderRadius: 8,
+                            background: "#1d64c8", border: "none", color: "#fff",
+                            fontSize: 14, fontWeight: 700, cursor: "pointer",
+                            marginBottom: 8, fontFamily: "Inter, sans-serif",
+                        }}>
+                            🖨️ Print Receipt
+                        </button>
+                        <button onClick={() => { setReceiptData(null); router.get(route("payments.index")); }} style={{
+                            width: "100%", padding: "10px", borderRadius: 8,
+                            background: "#fff", border: "1px solid #e5e7eb",
+                            color: "#374151", fontSize: 14, fontWeight: 600,
+                            cursor: "pointer", fontFamily: "Inter, sans-serif",
+                        }}>
+                            Done
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
                 input:focus, textarea:focus {
@@ -608,6 +636,20 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                     box-shadow: 0 0 0 3px rgba(46,126,214,0.12) !important;
                 }
                 @keyframes spin { to { transform: rotate(360deg); } }
+                @media print {
+                    body > * { display: none !important; }
+                    #payment-receipt {
+                        display: block !important;
+                        position: static !important;
+                        box-shadow: none !important;
+                        width: 100% !important;
+                        max-height: none !important;
+                        overflow: visible !important;
+                        border-radius: 0 !important;
+                        padding: 20px !important;
+                    }
+                    #payment-receipt button { display: none !important; }
+                }
             `}</style>
         </AuthenticatedLayout>
     );

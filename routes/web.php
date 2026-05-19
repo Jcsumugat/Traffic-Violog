@@ -84,9 +84,9 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('payments', PaymentController::class);
 
-    Route::post(
-        '/payments/{payment}/generate-receipt',
-        [PaymentController::class, 'generateReceipt']
+    Route::get(
+        '/payments/{payment}/receipt',
+        [PaymentController::class, 'receipt']
     )->name('payments.receipt');
 
     // ========================================================================

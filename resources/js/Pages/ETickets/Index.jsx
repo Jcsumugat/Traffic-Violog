@@ -135,9 +135,7 @@ function UpdateStatusModal({ eticket, onClose, onSubmit }) {
     const statuses = [
         "issued",
         "delivered",
-        "paid",
         "overdue",
-        "disputed",
         "dismissed",
     ];
 

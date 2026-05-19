@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Head, Link, router } from "@inertiajs/react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 
@@ -78,12 +79,28 @@ function SectionCard({ title, children }) {
 }
 
 export default function PaymentsShow({ payment, receipt_number }) {
+    const [showReceipt, setShowReceipt] = useState(false);
+
     const eticket   = payment.eticket;
     const violation = eticket?.violation;
     const receiver  = payment.received_by;
 
     const ticketStatus = eticket?.status || "issued";
     const sc = STATUS_COLORS[ticketStatus] || STATUS_COLORS.issued;
+
+    // Build receipt data from the already-loaded payment prop
+    const receiptData = {
+        or_number:      payment.reference_number,
+        amount_paid:    payment.amount_paid,
+        payment_date:   payment.payment_date,
+        payment_method: "Cash (Walk-in)",
+        ticket_number:  eticket?.ticket_number,
+        violator_name:  eticket?.violator_name,
+        violation_name: violation?.violation_type?.name,
+        vehicle_plate:  violation?.vehicle_plate,
+        fine_amount:    eticket?.fine_amount,
+        violation_date: violation?.violation_date,
+    };
 
     const handleDelete = () => {
         if (!confirm("Are you sure you want to delete this payment record? This action cannot be undone.")) return;
@@ -96,7 +113,7 @@ export default function PaymentsShow({ payment, receipt_number }) {
 
             <div style={{ fontFamily: "Inter, sans-serif" }}>
 
-                {/* Header */}
+                {/* ── Header ── */}
                 <div style={{
                     display: "flex", alignItems: "flex-start",
                     justifyContent: "space-between", marginBottom: 24,
@@ -107,19 +124,24 @@ export default function PaymentsShow({ payment, receipt_number }) {
                             Payment Details
                         </h1>
                         <p style={{ fontSize: 14, color: "#6b7280", margin: "4px 0 0" }}>
-                            Receipt No. <span style={{ fontFamily: "monospace", fontWeight: 600, color: "#374151" }}>{receipt_number}</span>
+                            Receipt No.{" "}
+                            <span style={{ fontFamily: "monospace", fontWeight: 600, color: "#374151" }}>
+                                {receipt_number}
+                            </span>
                         </p>
                     </div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         <Link href={route("payments.index")} style={btnOutline}>
-                            Back to Payments
+                            ← Back to Payments
                         </Link>
-                        <Link
-                            href={route("payments.receipt", payment.id)}
-                            style={{ ...btnOutline, color: "#1d4ed8", borderColor: "#bfdbfe", background: "#eff6ff" }}
+                        {/* "View Receipt" now opens the inline modal */}
+                        <button
+                            type="button"
+                            onClick={() => setShowReceipt(true)}
+                            style={{ ...btnOutline, color: "#1d4ed8", borderColor: "#bfdbfe", background: "#eff6ff", cursor: "pointer" }}
                         >
-                            View Receipt
-                        </Link>
+                            🧾 View Receipt
+                        </button>
                         <Link href={route("payments.edit", payment.id)} style={btnPrimary}>
                             Edit Payment
                         </Link>
@@ -131,7 +153,7 @@ export default function PaymentsShow({ payment, receipt_number }) {
                     gap: 20, alignItems: "start",
                 }}>
 
-                    {/* Left column */}
+                    {/* ── Left column ── */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
                         {/* E-Ticket info */}
@@ -176,6 +198,7 @@ export default function PaymentsShow({ payment, receipt_number }) {
                                             eticket.violator_phone && { label: "Phone",          value: eticket.violator_phone },
                                             violation?.vehicle_plate && { label: "Plate No.",    value: violation.vehicle_plate, mono: true },
                                             violation?.vehicle_type  && { label: "Vehicle Type", value: violation.vehicle_type },
+                                            violation?.violation_date && { label: "Offense Date", value: formatDate(violation.violation_date) },
                                             { label: "Due Date",        value: formatDate(eticket.due_date) },
                                             { label: "Fine Amount",     value: formatMoney(eticket.fine_amount), color: "#15803d" },
                                         ].filter(Boolean).map(({ label, value, mono, color }) => (
@@ -195,10 +218,7 @@ export default function PaymentsShow({ payment, receipt_number }) {
                                     <div style={{ marginTop: 14 }}>
                                         <Link
                                             href={route("etickets.show", eticket.id)}
-                                            style={{
-                                                fontSize: 12, color: "#1d4ed8", fontWeight: 600,
-                                                textDecoration: "none",
-                                            }}
+                                            style={{ fontSize: 12, color: "#1d4ed8", fontWeight: 600, textDecoration: "none" }}
                                         >
                                             View full e-ticket →
                                         </Link>
@@ -213,9 +233,9 @@ export default function PaymentsShow({ payment, receipt_number }) {
 
                         {/* Payment details */}
                         <SectionCard title="Payment Information">
-                            <DetailRow label="Amount Paid"     value={formatMoney(payment.amount_paid)} color="#15803d" />
-                            <DetailRow label="Payment Method"  value="Cash (Walk-in)" />
-                            <DetailRow label="Payment Date"    value={formatDate(payment.payment_date)} />
+                            <DetailRow label="Amount Paid"         value={formatMoney(payment.amount_paid)} color="#15803d" />
+                            <DetailRow label="Payment Method"      value="Cash (Walk-in)" />
+                            <DetailRow label="Payment Date"        value={formatDate(payment.payment_date)} />
                             <DetailRow
                                 label="OR / Reference No."
                                 value={payment.reference_number || "—"}
@@ -223,10 +243,7 @@ export default function PaymentsShow({ payment, receipt_number }) {
                             />
                             <DetailRow
                                 label="Received By"
-                                value={receiver
-                                    ? `${receiver.first_name} ${receiver.last_name}`
-                                    : "—"
-                                }
+                                value={receiver ? `${receiver.first_name} ${receiver.last_name}` : "—"}
                             />
                             <DetailRow label="Recorded At" value={formatDateTime(payment.created_at)} />
                             {payment.notes && (
@@ -267,14 +284,13 @@ export default function PaymentsShow({ payment, receipt_number }) {
 
                     </div>
 
-                    {/* Right: Summary card */}
+                    {/* ── Right: Summary card ── */}
                     <div style={{ position: "sticky", top: 24 }}>
                         <div style={{
                             background: "#fff", border: "1px solid #e5e7eb",
                             borderRadius: 12, overflow: "hidden",
                             boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
                         }}>
-                            {/* Header */}
                             <div style={{
                                 background: "linear-gradient(135deg, #0a2d6e, #1554a0)",
                                 padding: "18px 20px",
@@ -300,16 +316,12 @@ export default function PaymentsShow({ payment, receipt_number }) {
                                         background: "#4ade80", flexShrink: 0,
                                         display: "inline-block",
                                     }} />
-                                    <span style={{
-                                        fontSize: 12, fontWeight: 600, color: "#fff",
-                                        textTransform: "capitalize",
-                                    }}>
+                                    <span style={{ fontSize: 12, fontWeight: 600, color: "#fff" }}>
                                         Payment Recorded
                                     </span>
                                 </div>
                             </div>
 
-                            {/* Body */}
                             <div style={{ padding: "16px 20px" }}>
                                 {[
                                     { label: "Method",      value: "Cash (Walk-in)" },
@@ -361,7 +373,7 @@ export default function PaymentsShow({ payment, receipt_number }) {
                                             const fine = parseFloat(eticket.fine_amount || 0);
                                             const paid = parseFloat(payment.amount_paid || 0);
                                             const diff = paid - fine;
-                                            const isOver = diff > 0;
+                                            const isOver  = diff > 0;
                                             const isExact = diff === 0;
                                             return (
                                                 <div style={{
@@ -377,18 +389,28 @@ export default function PaymentsShow({ payment, receipt_number }) {
                                                         fontSize: 13, fontWeight: 700,
                                                         color: isOver ? "#d97706" : isExact ? "#15803d" : "#dc2626",
                                                     }}>
-                                                        {isOver
-                                                            ? formatMoney(diff)
-                                                            : isExact
-                                                                ? "Settled"
-                                                                : formatMoney(Math.abs(diff))
-                                                        }
+                                                        {isOver ? formatMoney(diff) : isExact ? "Settled" : formatMoney(Math.abs(diff))}
                                                     </span>
                                                 </div>
                                             );
                                         })()}
                                     </div>
                                 )}
+
+                                {/* Quick-open receipt button in sidebar too */}
+                                <button
+                                    type="button"
+                                    onClick={() => setShowReceipt(true)}
+                                    style={{
+                                        marginTop: 16, width: "100%", padding: "9px",
+                                        borderRadius: 8, border: "1px solid #bfdbfe",
+                                        background: "#eff6ff", color: "#1d4ed8",
+                                        fontSize: 13, fontWeight: 600, cursor: "pointer",
+                                        fontFamily: "Inter, sans-serif",
+                                    }}
+                                >
+                                    🧾 View Receipt
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -396,8 +418,134 @@ export default function PaymentsShow({ payment, receipt_number }) {
                 </div>
             </div>
 
+            {/* ── Receipt Modal ── */}
+            {showReceipt && (
+                <div style={{
+                    position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    zIndex: 1000, padding: "20px",
+                }}>
+                    <div id="payment-receipt" style={{
+                        background: "#fff", borderRadius: 14, width: 380,
+                        maxHeight: "90vh", overflowY: "auto",
+                        padding: "28px 28px 24px", fontFamily: "Inter, sans-serif",
+                        boxShadow: "0 24px 64px rgba(0,0,0,0.22)",
+                    }}>
+                        {/* Receipt Header */}
+                        <div style={{ textAlign: "center", borderBottom: "1px dashed #e5e7eb", paddingBottom: 16, marginBottom: 16 }}>
+                            <p style={{ fontSize: 10, color: "#6b7280", margin: "0 0 1px", textTransform: "uppercase", letterSpacing: ".1em" }}>
+                                Republic of the Philippines
+                            </p>
+                            <p style={{ fontSize: 10, color: "#6b7280", margin: "0 0 10px", textTransform: "uppercase", letterSpacing: ".1em" }}>
+                                Traffic Enforcement Unit
+                            </p>
+                            <h2 style={{ fontSize: 20, fontWeight: 700, color: "#111827", margin: "0 0 2px" }}>
+                                Official Receipt
+                            </h2>
+                            <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>Payment Confirmation</p>
+                        </div>
+
+                        {/* Amount */}
+                        <div style={{ textAlign: "center", padding: "12px 0 16px", borderBottom: "1px dashed #e5e7eb", marginBottom: 16 }}>
+                            <div style={{ fontSize: 11, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".06em" }}>
+                                Amount Paid
+                            </div>
+                            <div style={{ fontSize: 34, fontWeight: 700, color: "#15803d", marginTop: 4 }}>
+                                {formatMoney(receiptData.amount_paid)}
+                            </div>
+                        </div>
+
+                        {/* Payment info rows */}
+                        {[
+                            { label: "Receipt No.", value: receipt_number,               mono: true },
+                            { label: "OR Number",   value: receiptData.or_number || "—", mono: true },
+                            { label: "Payment Date",value: formatDate(receiptData.payment_date) },
+                            { label: "Method",      value: receiptData.payment_method },
+                        ].map(({ label, value, mono }) => (
+                            <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", fontSize: 13 }}>
+                                <span style={{ color: "#6b7280" }}>{label}</span>
+                                <span style={{ fontWeight: 600, fontFamily: mono ? "monospace" : "inherit" }}>{value}</span>
+                            </div>
+                        ))}
+
+                        <hr style={{ border: "none", borderTop: "1px dashed #e5e7eb", margin: "12px 0" }} />
+
+                        {/* Ticket / violation info rows */}
+                        {[
+                            { label: "Ticket No.",  value: receiptData.ticket_number  || "—", mono: true },
+                            { label: "Violator",    value: receiptData.violator_name  || "—" },
+                            { label: "Violation",   value: receiptData.violation_name || "—" },
+                            { label: "Offense Date",value: formatDate(receiptData.violation_date) },
+                            { label: "Plate No.",   value: receiptData.vehicle_plate  || "—", mono: true },
+                            { label: "Fine Amount", value: formatMoney(receiptData.fine_amount) },
+                        ].map(({ label, value, mono }) => (
+                            <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", fontSize: 13 }}>
+                                <span style={{ color: "#6b7280" }}>{label}</span>
+                                <span style={{ fontWeight: 600, fontFamily: mono ? "monospace" : "inherit", textAlign: "right", maxWidth: "60%" }}>{value}</span>
+                            </div>
+                        ))}
+
+                        {/* Paid badge */}
+                        <div style={{ textAlign: "center", marginTop: 16, paddingTop: 16, borderTop: "1px dashed #e5e7eb" }}>
+                            <span style={{
+                                background: "#f0fdf4", color: "#15803d", border: "1px solid #86efac",
+                                borderRadius: 20, padding: "5px 22px", fontSize: 12, fontWeight: 700, letterSpacing: ".1em",
+                            }}>
+                                PAID
+                            </span>
+                        </div>
+
+                        {/* Footer note */}
+                        <p style={{ textAlign: "center", fontSize: 11, color: "#9ca3af", lineHeight: 1.7, margin: "12px 0 16px" }}>
+                            This is an official receipt issued by the<br />
+                            PNP–LGU Traffic Enforcement System.<br />
+                            Keep this receipt for your records.
+                        </p>
+
+                        {/* Action buttons */}
+                        <a
+                            href={route("payments.receipt", payment.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                                display: "block", width: "100%", padding: "10px", borderRadius: 8,
+                                background: "#1d64c8", border: "none", color: "#fff",
+                                fontSize: 14, fontWeight: 700, cursor: "pointer",
+                                marginBottom: 8, fontFamily: "Inter, sans-serif",
+                                textDecoration: "none", textAlign: "center",
+                                boxSizing: "border-box",
+                            }}
+                        >
+                            🖨️ Print Receipt
+                        </a>
+                        <button onClick={() => setShowReceipt(false)} style={{
+                            width: "100%", padding: "10px", borderRadius: 8,
+                            background: "#fff", border: "1px solid #e5e7eb",
+                            color: "#374151", fontSize: 14, fontWeight: 600,
+                            cursor: "pointer", fontFamily: "Inter, sans-serif",
+                        }}>
+                            Close
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+                @media print {
+                    body > * { display: none !important; }
+                    #payment-receipt {
+                        display: block !important;
+                        position: static !important;
+                        box-shadow: none !important;
+                        width: 100% !important;
+                        max-height: none !important;
+                        overflow: visible !important;
+                        border-radius: 0 !important;
+                        padding: 20px !important;
+                    }
+                    #payment-receipt button { display: none !important; }
+                }
             `}</style>
         </AuthenticatedLayout>
     );
