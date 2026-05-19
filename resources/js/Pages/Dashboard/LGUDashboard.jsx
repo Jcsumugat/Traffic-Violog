@@ -85,19 +85,6 @@ export default function LGUDashboard({
                     </div>
                 </div>
 
-                {/* ── Stat Cards ── */}
-                <div style={s.statsGrid}>
-                    {stats.map((stat, i) => (
-                        <div key={i} style={s.statCard}>
-                            <div style={{ ...s.statIcon, background: stat.bg, color: stat.color }}>{stat.icon}</div>
-                            <div>
-                                <div style={s.statValue}>{stat.value}</div>
-                                <div style={s.statLabel}>{stat.label}</div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
                 {/* ── Charts Row ── */}
                 <div style={s.chartsRow}>
                     {/* Daily Revenue Area Chart */}

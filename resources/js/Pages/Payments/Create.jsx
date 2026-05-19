@@ -365,7 +365,6 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                 borderRadius: 12, padding: "16px 20px",
                                 display: "flex", alignItems: "center", gap: 14,
                             }}>
-                                <span style={{ fontSize: 32, flexShrink: 0 }}>💵</span>
                                 <div>
                                     <div style={{ fontSize: 14, fontWeight: 700, color: "#15803d" }}>
                                         Cash Payment Only
@@ -386,7 +385,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                     fontSize: 14, fontWeight: 700, color: "#111827",
                                     marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9",
                                 }}>
-                                    💰 Payment Details
+                                    Payment Details
                                 </div>
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                                     <div>
@@ -437,7 +436,7 @@ export default function PaymentsCreate({ eticket: preloadedEticket }) {
                                     fontSize: 14, fontWeight: 700, color: "#111827",
                                     marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid #f1f5f9",
                                 }}>
-                                    📄 Additional Info
+                                    Additional Info
                                 </div>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                                     <div>
